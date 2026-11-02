@@ -9,17 +9,15 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
  #include "nsDeviceContext.h"
  #include "nsDocShell.h"
  #include "nsDragService.h"
-@@ -74,7 +75,9 @@
- #include "gfxPlatform.h"
- #include "qcms.h"
+@@ -76,6 +77,7 @@
 
-+#import <objc/runtime.h>
+ #import <objc/runtime.h>
  #include <algorithm>
 +#include <cmath>
  #include "mozilla/AutoRestore.h"
  #include "mozilla/BasicEvents.h"
  #include "mozilla/Maybe.h"
-@@ -89,9 +92,12 @@
+@@ -90,9 +92,12 @@
  #include "mozilla/StaticPrefs_mozilla.h"
  #include "mozilla/StaticPrefs_ui.h"
  #include "mozilla/StaticPrefs_widget.h"
@@ -32,7 +30,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
  #include "mozilla/widget/Screen.h"
 
  #ifdef ACCESSIBILITY
-@@ -563,9 +569,11 @@
+@@ -564,9 +569,11 @@
 
    // On macOS 10.14 and up CGEventPost won't work because of changes in macOS
    // to improve security. This code makes an NSEvent corresponding to the
@@ -47,7 +45,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    // https://chromium.googlesource.com/chromium/src.git/+/62.0.3178.1/ui/events/test/cocoa_test_event_utils.mm#38
    CGPoint location = CGEventGetLocation(cgEvent);
    location.y += NSMinY([[mChildView window] frame]);
-@@ -578,9 +586,95 @@
+@@ -579,9 +586,95 @@
 
    NSEvent* event = [NSEvent eventWithCGEvent:cgEvent];
    [event setValue:[mChildView window] forKey:@"_window"];
@@ -144,7 +142,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    return NS_OK;
 
    NS_OBJC_END_TRY_BLOCK_RETURN(NS_ERROR_FAILURE);
-@@ -1419,6 +1513,167 @@
+@@ -1420,6 +1513,167 @@
  }
  @end
 
@@ -312,7 +310,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
  void nsCocoaWindow::UpdateWindowDraggingRegion(
      const LayoutDeviceIntRegion& aRegion) {
    // mChildView returns YES from mouseDownCanMoveWindow, so we need to put
-@@ -1448,6 +1703,342 @@
+@@ -1449,6 +1703,342 @@
      [[mChildView window] setMovableByWindowBackground:NO];
      [[mChildView window] setMovableByWindowBackground:YES];
    }
@@ -655,7 +653,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
  }
 
  nsEventStatus nsCocoaWindow::DispatchAPZInputEvent(InputData& aEvent) {
-@@ -2139,6 +2730,8 @@
+@@ -2140,6 +2730,8 @@
  - (void)magnifyWithEvent:(NSEvent*)anEvent {
    NS_OBJC_BEGIN_TRY_IGNORE_BLOCK;
 
@@ -664,7 +662,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    if ([self maybeRollup:anEvent]) {
      return;
    }
-@@ -2161,6 +2754,8 @@
+@@ -2162,6 +2754,8 @@
    }
    mGestureState = eGestureState_MagnifyGesture;
 
@@ -673,7 +671,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    NSPoint locationInWindow =
        nsCocoaUtils::EventLocationForWindow(anEvent, [self window]);
    ScreenPoint position = ViewAs<ScreenPixel>(
-@@ -2204,7 +2799,7 @@
+@@ -2205,7 +2799,7 @@
                            100.0 * (1.0 - [anEvent magnification]),
                            nsCocoaUtils::ModifiersForEvent(anEvent)};
 
@@ -682,7 +680,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 
    NS_OBJC_END_TRY_IGNORE_BLOCK;
  }
-@@ -2840,6 +3435,7 @@
+@@ -2841,6 +3435,7 @@
    }
 
    NSEventPhase phase = [theEvent phase];
@@ -690,7 +688,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    // Fire eWheelOperationStart/End events when 2 fingers touch/release the
    // touchpad.
    if (phase & NSEventPhaseMayBegin) {
-@@ -2854,11 +3450,9 @@
+@@ -2855,11 +3450,9 @@
                      forEvent:theEvent];
    }
 
@@ -705,7 +703,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    NSPoint locationInWindow =
        nsCocoaUtils::EventLocationForWindow(theEvent, [self window]);
 
-@@ -2941,6 +3535,9 @@
+@@ -2942,6 +3535,9 @@
      geckoChildDeathGrip->DispatchAPZWheelInputEvent(wheelEvent);
    }
 
@@ -715,7 +713,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    NS_OBJC_END_TRY_IGNORE_BLOCK;
  }
 
-@@ -3989,7 +4586,9 @@
+@@ -3990,7 +4586,9 @@
  // NSDraggingDestination
  - (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)sender {
    MOZ_LOG(sCocoaLog, LogLevel::Info, ("ChildView draggingUpdated: entered\n"));
@@ -726,7 +724,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
  }
 
  // NSDraggingDestination
-@@ -4005,6 +4604,9 @@
+@@ -4006,6 +4604,9 @@
  - (BOOL)performDragOperation:(id<NSDraggingInfo>)sender {
    nsAutoRetainCocoaObject kungFuDeathGrip(self);
    BOOL handled = [self doDragAction:eDrop sender:sender] != NSDragOperationNone;
@@ -736,7 +734,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    NS_IF_RELEASE(mDragService);
    return handled;
  }
-@@ -5058,7 +5660,12 @@
+@@ -5059,7 +5660,12 @@
 
  nsCocoaWindow::~nsCocoaWindow() {
    NS_OBJC_BEGIN_TRY_IGNORE_BLOCK;
@@ -750,7 +748,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    RemoveAllChildren();
    if (mWindow && mWindowMadeHere) {
      CancelAllTransitions();
-@@ -5425,6 +6032,7 @@
+@@ -5426,6 +6032,7 @@
      return;
    }
    mOnDestroyCalled = true;
@@ -758,7 +756,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 
    nsCOMPtr<nsIWidget> kungFuDeathGrip(this);
 
-@@ -5751,7 +6359,9 @@
+@@ -5752,7 +6359,9 @@
      } else {
        NS_OBJC_BEGIN_TRY_IGNORE_BLOCK;
        EnsureFrameIsOnScreen();
@@ -769,7 +767,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
            [mWindow respondsToSelector:@selector(setAnimationBehavior:)]) {
          NSWindowAnimationBehavior behavior;
          if (mIsAnimationSuppressed) {
-@@ -6563,6 +7173,9 @@
+@@ -6563,6 +7172,9 @@
 
  nsresult nsCocoaWindow::DoMakeFullScreen(bool aFullScreen,
                                           bool aUseSystemTransition) {
@@ -779,7 +777,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    if (!mWindow) {
      return NS_OK;
    }
-@@ -7197,6 +7810,15 @@
+@@ -7219,6 +7831,15 @@
 
    mInReportMoveEvent = false;
 
@@ -795,7 +793,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    NS_OBJC_END_TRY_IGNORE_BLOCK;
  }
 
-@@ -8102,6 +8724,7 @@
+@@ -8125,6 +8746,7 @@
 
  - (void)windowWillMove:(NSNotification*)aNotification {
    RollUpPopups();
@@ -803,7 +801,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
  }
 
  - (void)windowWillStartLiveResize:(NSNotification*)aNotification {
-@@ -8291,6 +8914,17 @@
+@@ -8314,6 +8936,17 @@
    }
    NSUInteger keep = aStyleMask & NSWindowStyleMaskNonactivatingPanel;
    return [super _validateStyleMask:(aStyleMask & ~keep)] | keep;
