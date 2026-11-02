@@ -6,9 +6,9 @@ import vm from "node:vm";
 const source = readFileSync(
   new URL(
     "../../src/zen/library/sections/ZenLibrarySpacesSection.mjs",
-    import.meta.url,
+    import.meta.url
   ),
-  "utf8",
+  "utf8"
 );
 
 function setup(open = false) {
@@ -34,15 +34,15 @@ function setup(open = false) {
     dataset: { uuid: "space" },
     offsetLeft: 0,
     offsetWidth: 300,
-    querySelector: (selector) =>
+    querySelector: selector =>
       selector === ".zen-library-space-tabs" ? strip : body,
   };
   const list = {};
   const attributes = new Set(open ? ["open"] : []);
   const library = {
-    hasAttribute: (key) => attributes.has(key),
-    setAttribute: (key) => attributes.add(key),
-    removeAttribute: (key) => attributes.delete(key),
+    hasAttribute: key => attributes.has(key),
+    setAttribute: key => attributes.add(key),
+    removeAttribute: key => attributes.delete(key),
     querySelector: () => ({}),
     addEventListener() {},
     removeEventListener() {},
@@ -58,17 +58,18 @@ function setup(open = false) {
     window: {
       addEventListener: (name, callback) => listeners.set(name, callback),
       removeEventListener() {},
-      setTimeout: (callback) => {
+      setTimeout: callback => {
         timers.set(timers.size + 1, callback);
         return timers.size;
       },
-      clearTimeout: (id) => timers.delete(id),
+      clearTimeout: id => timers.delete(id),
       windowUtils: { getBoundsWithoutFlushing: () => ({ width: 110 }) },
       getComputedStyle: () => ({ paddingLeft: "0px", paddingRight: "0px" }),
     },
     ChromeUtils: {
       defineESModuleGetters(lazy) {
-        lazy.isLibraryCopy = target => !!target?.hasAttribute?.("zen-library-copy");
+        lazy.isLibraryCopy = target =>
+          !!target?.hasAttribute?.("zen-library-copy");
         lazy.LIBRARY_COPY_ATTRIBUTE = "zen-library-copy";
       },
     },
@@ -113,18 +114,18 @@ function setup(open = false) {
         return null;
       },
     },
-    setTimeout: (callback) => {
+    setTimeout: callback => {
       timers.set(timers.size + 1, callback);
       return timers.size;
     },
-    clearTimeout: (id) => timers.delete(id),
+    clearTimeout: id => timers.delete(id),
   });
   vm.runInContext(
     source
       .replace(/^import[\s\S]*?from "[^"]+";\s*/gm, "")
       .replace("export class", "class") +
       "\nwindow.section = new ZenLibrarySpacesSection();",
-    context,
+    context
   );
   const section = context.window.section;
   section.library = library;
@@ -182,7 +183,6 @@ test("hidden strip events do not schedule rebuilds, but visible tab changes do",
   assert.equal(s.timers.size, 1);
 });
 
-
 test("detached Library copies never schedule real Space strip refreshes", () => {
   const s = setup(true);
   s.section.connectedCallback();
@@ -195,5 +195,9 @@ test("detached Library copies never schedule real Space strip refreshes", () => 
     type: "TabMove",
     target: { hasAttribute: () => false, getAttribute: () => "space" },
   });
-  assert.equal(s.timers.size, 1, "Real tab movement must still refresh the card");
+  assert.equal(
+    s.timers.size,
+    1,
+    "Real tab movement must still refresh the card"
+  );
 });

@@ -104,10 +104,18 @@ export class ZenLibrarySpaceRoutingSection extends ZenLibrarySearchSection {
   async #startAI() {
     const generation = ++this.#aiGeneration;
     await this.updateComplete;
-    if (generation !== this.#aiGeneration || !this.isConnected || this.#aiSettings) {
+    if (
+      generation !== this.#aiGeneration ||
+      !this.isConnected ||
+      this.#aiSettings
+    ) {
       return;
     }
-    const controller = new lazy.ZenSpaceRoutingAISettings(document, window, this);
+    const controller = new lazy.ZenSpaceRoutingAISettings(
+      document,
+      window,
+      this
+    );
     this.#aiSettings = controller;
     try {
       await controller.init();
@@ -479,9 +487,10 @@ export class ZenLibrarySpaceRoutingSection extends ZenLibrarySearchSection {
    */
   #renderSpacePicker(value, onPick) {
     const spaces = this.#spaces;
-    const picked = value === FIRST_SPACE || spaces.some(space => space.uuid === value)
-      ? value
-      : MOST_RECENT_SPACE;
+    const picked =
+      value === FIRST_SPACE || spaces.some(space => space.uuid === value)
+        ? value
+        : MOST_RECENT_SPACE;
     const space = this.#space(picked);
     return html`
       <button
@@ -524,20 +533,22 @@ export class ZenLibrarySpaceRoutingSection extends ZenLibrarySearchSection {
 
   renderItems() {
     const shown = this.#shown;
-    const routes = !shown.length ? html`
-        <div
-          class="zen-library-empty"
-          data-l10n-id=${
-            this.routes.length
-              ? "library-space-routing-no-results"
-              : "library-space-routing-empty"
-          }
-        ></div>
-      ` : repeat(
-      shown,
-      route => route.id,
-      route => this.#renderRoute(route)
-    );
+    const routes = !shown.length
+      ? html`
+          <div
+            class="zen-library-empty"
+            data-l10n-id=${
+              this.routes.length
+                ? "library-space-routing-no-results"
+                : "library-space-routing-empty"
+            }
+          ></div>
+        `
+      : repeat(
+          shown,
+          route => route.id,
+          route => this.#renderRoute(route)
+        );
     return html`${routes}${this.#renderAI()}`;
   }
 
@@ -551,9 +562,7 @@ export class ZenLibrarySpaceRoutingSection extends ZenLibrarySearchSection {
         ></label>
         <p data-l10n-id="zen-space-routing-ai-scope"></p>
         <details>
-          <summary
-            data-l10n-id="zen-space-routing-ai-settings"
-          ></summary>
+          <summary data-l10n-id="zen-space-routing-ai-settings"></summary>
           <label class="sr-ai-field"
             ><span data-l10n-id="zen-space-routing-ai-key"></span
             ><input
@@ -579,12 +588,8 @@ export class ZenLibrarySpaceRoutingSection extends ZenLibrarySearchSection {
           <p id="sr-ai-status" role="status"></p>
           <label class="sr-ai-field"
             ><span data-l10n-id="zen-space-routing-ai-prompt"></span
-            ><textarea
-              id="sr-ai-prompt"
-              rows="5"
-              maxlength="8000"
-            ></textarea
-          ></label>
+            ><textarea id="sr-ai-prompt" rows="5" maxlength="8000"></textarea>
+          </label>
           <button
             id="sr-ai-reset-prompt"
             data-l10n-id="zen-space-routing-ai-reset-prompt"
@@ -593,9 +598,7 @@ export class ZenLibrarySpaceRoutingSection extends ZenLibrarySearchSection {
           <div id="sr-ai-spaces"></div>
           <div class="sr-ai-thresholds">
             <label
-              ><span
-                data-l10n-id="zen-space-routing-ai-probability"
-              ></span
+              ><span data-l10n-id="zen-space-routing-ai-probability"></span
               ><input
                 id="sr-ai-probability"
                 type="number"
@@ -613,9 +616,7 @@ export class ZenLibrarySpaceRoutingSection extends ZenLibrarySearchSection {
                 step="5"
             /></label>
             <label
-              ><span
-                data-l10n-id="zen-space-routing-ai-timeout"
-              ></span
+              ><span data-l10n-id="zen-space-routing-ai-timeout"></span
               ><input
                 id="sr-ai-timeout"
                 type="number"
@@ -682,19 +683,23 @@ export class ZenLibrarySpaceRoutingSection extends ZenLibrarySearchSection {
           </div>
         </div>
         <div class="zen-library-row-actions">
-          ${[-1, 1].map(offset => html`
-            <button
-              data-l10n-id=${offset < 0 ? "zen-space-routing-move-up" : "zen-space-routing-move-down"}
-              ?disabled=${this.routes.indexOf(route) + offset < 0 || this.routes.indexOf(route) + offset >= this.routes.length}
-              @click=${event => {
-                event.stopPropagation();
-                if (lazy.gZenSpaceRoutingManager.moveRoute(route.id, offset)) {
-                  lazy.gZenSpaceRoutingManager.saveRoutes();
-                  this.#load();
-                }
-              }}
-            ></button>
-          `)}
+          ${[-1, 1].map(
+            offset => html`
+              <button
+                data-l10n-id=${offset < 0 ? "zen-space-routing-move-up" : "zen-space-routing-move-down"}
+                ?disabled=${this.routes.indexOf(route) + offset < 0 || this.routes.indexOf(route) + offset >= this.routes.length}
+                @click=${event => {
+                  event.stopPropagation();
+                  if (
+                    lazy.gZenSpaceRoutingManager.moveRoute(route.id, offset)
+                  ) {
+                    lazy.gZenSpaceRoutingManager.saveRoutes();
+                    this.#load();
+                  }
+                }}
+              ></button>
+            `
+          )}
           <toolbarbutton
             class="toolbarbutton-1"
             data-l10n-id="library-space-routing-remove-button"

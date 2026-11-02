@@ -24,15 +24,15 @@ function patched(target) {
       join(dir, target),
       execFileSync("git", ["show", `HEAD:${target}`], {
         cwd: join(root, "engine"),
-      }),
+      })
     );
     const patch = readFileSync(
       join(
         root,
         "src",
         dirname(target),
-        target.split("/").at(-1).replaceAll(".", "-") + ".patch",
-      ),
+        target.split("/").at(-1).replaceAll(".", "-") + ".patch"
+      )
     );
     execFileSync("git", ["apply", "--"], { cwd: dir, input: patch });
     return readFileSync(join(dir, target), "utf8");
@@ -42,7 +42,7 @@ function patched(target) {
 }
 const child = patched("toolkit/actors/PictureInPictureChild.sys.mjs");
 const parent = patched(
-  "toolkit/components/pictureinpicture/PictureInPicture.sys.mjs",
+  "toolkit/components/pictureinpicture/PictureInPicture.sys.mjs"
 );
 function load(source, output, prefs = {}) {
   const context = vm.createContext({
@@ -50,7 +50,7 @@ function load(source, output, prefs = {}) {
     JSWindowActorParent: class {},
     AppConstants: { platform: "macosx" },
     Ci: {},
-    HTMLVideoElement: { isInstance: (v) => !!v?.isVideo },
+    HTMLVideoElement: { isInstance: v => !!v?.isVideo },
     ChromeUtils: { defineESModuleGetters() {}, defineLazyGetter() {} },
     XPCOMUtils: {
       defineLazyServiceGetters() {},
@@ -61,7 +61,7 @@ function load(source, output, prefs = {}) {
     Glean: {
       pictureinpicture: new Proxy(
         {},
-        { get: () => ({ set() {}, record() {} }) },
+        { get: () => ({ set() {}, record() {} }) }
       ),
     },
     Services: { prefs: { setBoolPref() {} } },
@@ -70,7 +70,7 @@ function load(source, output, prefs = {}) {
   vm.runInContext(
     source.replace(/^import[\s\S]*?;\s*$/gm, "").replaceAll("export ", "") +
       `\nglobalThis.out = ${output};`,
-    context,
+    context
   );
   return context.out;
 }
@@ -88,9 +88,9 @@ function video(overrides = {}) {
 function launch(videos, active = null, visibilityState = "hidden") {
   const { Launcher, Child } = load(
     child,
-    "({Launcher:PictureInPictureLauncherChild, Child:PictureInPictureChild})",
+    "({Launcher:PictureInPictureLauncherChild, Child:PictureInPictureChild})"
   );
-  Child.videoIsPiPEligible = (v) => v.eligible;
+  Child.videoIsPiPEligible = v => v.eligible;
   const actor = new Launcher();
   actor.document = {
     activeElement: active,
@@ -175,7 +175,7 @@ test("duplicate auto requests serialize and failed creation releases the pending
   let opens = 0;
   h.pip.openPictureInPictureRequest = () => {
     opens++;
-    return new Promise((r) => {
+    return new Promise(r => {
       resolve = r;
     });
   };
@@ -190,7 +190,7 @@ test("duplicate auto requests serialize and failed creation releases the pending
   };
   await assert.rejects(
     h.pip.handlePictureInPictureRequest(h.wgp, h.data),
-    /Synthetic creation failure/,
+    /Synthetic creation failure/
   );
   assert.equal(h.pip.weakAutoPipPendingBrowsers.has(h.browser), false);
 });
@@ -204,7 +204,7 @@ test("explicit ownership survives background manual requests and quick automatic
       {
         setupPlayer: () => ({
           actor,
-          setupPromise: new Promise((r) => {
+          setupPromise: new Promise(r => {
             resolveSetup = r;
           }),
         }),
@@ -212,18 +212,18 @@ test("explicit ownership survives background manual requests and quick automatic
       {
         get: (obj, key) =>
           key === "then" ? undefined : obj[key] || (() => {}),
-      },
+      }
     );
     h.pip.openPipWindow = async () => win;
     h.pip.addPiPBrowserToWeakMap = () => {};
     h.pip.addOriginatingWinToWeakMap = () => {};
     h.pip.setUrlbarPipIconActive = () => {};
-    h.pip.closeSinglePipWindow = async (value) => closed.push(value);
+    h.pip.closeSinglePipWindow = async value => closed.push(value);
     const request = h.pip.openPictureInPictureRequest(h.wgp, {
       ...h.data,
       isAutoPip: auto,
     });
-    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise(resolve => setImmediate(resolve));
     assert.equal(h.pip.weakAutoPipBrowserToParent.has(h.browser), auto);
     h.browser.documentGlobal.gBrowser.selectedBrowser = h.browser;
     resolveSetup();
@@ -233,10 +233,12 @@ test("explicit ownership survives background manual requests and quick automatic
   }
 });
 
-
 test("occlusion auto PiP remains available independently of tab-switch auto PiP", async () => {
   for (const hidden of ["minimized", "covered"]) {
-    const h = harness({ PIP_WHEN_SWITCHING_TABS: false, PIP_WHEN_OCCLUDED: true });
+    const h = harness({
+      PIP_WHEN_SWITCHING_TABS: false,
+      PIP_WHEN_OCCLUDED: true,
+    });
     const win = h.browser.documentGlobal;
     win.gBrowser.selectedBrowser = h.browser;
     if (hidden === "minimized") win.windowState = win.STATE_MINIMIZED;
@@ -252,20 +254,38 @@ test("occlusion auto PiP remains available independently of tab-switch auto PiP"
     win.windowState = 1;
     win.isFullyOccluded = false;
     await h.pip.handlePictureInPictureRequest(h.wgp, h.data);
-    assert.equal(opens, 1, "Returning to a visible selected tab cannot auto-open");
+    assert.equal(
+      opens,
+      1,
+      "Returning to a visible selected tab cannot auto-open"
+    );
   }
 });
 
 test("a selected occluded auto player survives setup and closes on restored visibility", async () => {
   for (const restoreBeforeSetup of [false, true]) {
-    const h = harness({ PIP_WHEN_SWITCHING_TABS: false, PIP_WHEN_OCCLUDED: true });
+    const h = harness({
+      PIP_WHEN_SWITCHING_TABS: false,
+      PIP_WHEN_OCCLUDED: true,
+    });
     const win = h.browser.documentGlobal;
     win.gBrowser.selectedBrowser = h.browser;
     win.isFullyOccluded = true;
     let finishSetup;
-    const player = new Proxy({
-      setupPlayer: () => ({ actor: {}, setupPromise: new Promise(resolve => { finishSetup = resolve; }) }),
-    }, { get: (obj, key) => key === "then" ? undefined : obj[key] || (() => {}) });
+    const player = new Proxy(
+      {
+        setupPlayer: () => ({
+          actor: {},
+          setupPromise: new Promise(resolve => {
+            finishSetup = resolve;
+          }),
+        }),
+      },
+      {
+        get: (obj, key) =>
+          key === "then" ? undefined : obj[key] || (() => {}),
+      }
+    );
     h.pip.openPipWindow = async () => player;
     h.pip.addPiPBrowserToWeakMap = () => {};
     h.pip.addOriginatingWinToWeakMap = () => {};
