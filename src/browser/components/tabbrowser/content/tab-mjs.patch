@@ -243,7 +243,7 @@ index 81c6e5dd4047fc7d57b5938e797a014c71d07cf9..12c55470bc166ecf610abb92bb96aa51
    }
 
    on_dblclick(event) {
-@@ -762,6 +827,8 @@ export class MozTabbrowserTab extends MozElements.MozTab {
+@@ -762,5 +827,7 @@ export class MozTabbrowserTab extends MozElements.MozTab {
            lazy.TabMetrics.METRIC_SOURCE.TAB_STRIP
          ),
        });

@@ -10,7 +10,7 @@ index 5ed858536ad1a9e5803d46ad600adbbc7f9ac826..1816ae266214f8269d715f989797ee82
  });
 
  const PREF_UPGRADE_BACKUP = "browser.sessionstore.upgradeBackup.latestBuildID";
-@@ -433,6 +434,7 @@ var SessionFileInternal = {
+@@ -433,5 +434,6 @@ var SessionFileInternal = {
      }
      this._readOrigin = result.origin;
 

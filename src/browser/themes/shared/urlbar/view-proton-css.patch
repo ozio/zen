@@ -31,7 +31,7 @@ index a0576bf0278d8e68a75e7bbbe8ab07424066bce1..afc93b1ec9396980f214af04fb1b017a
 
    /* The gap under the input sits outside the scrollport, so a row scrolling
       past it doesn't paint over the input's border edge. */
-@@ -188,7 +189,6 @@
+@@ -188,6 +189,5 @@
        min-height: var(--urlbarview-row-min-height);
      }
      :root[uidensity="touch"] & {
