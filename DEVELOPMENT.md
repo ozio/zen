@@ -121,6 +121,8 @@ python tools/local/dev.py run playground
 
 Read the engine's current toolchain requirements instead of substituting a Visual Studio version from an old CI recipe. Investigate missing/quarantined files before restoring source; preserve unrelated changes. A build through WSL produces a Linux target unless explicitly configured otherwise, and cannot stand in for Windows runtime validation.
 
+The first actual Windows x64 build, installation and its required workarounds are recorded in [docs/windows-build.md](docs/windows-build.md). In particular: current engines need no Visual Studio installation, the checkout must use LF line endings and an SSD, and [tools/local/windows/zen.cmd](tools/local/windows/zen.cmd) runs `dev.py`/`mach` with the needed process-scoped fixes.
+
 ## Bootstrap and build
 
 ```sh
