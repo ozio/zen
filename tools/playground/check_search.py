@@ -4,6 +4,7 @@ Uses synthetic fixtures and optional public website searches. Never attaches to
 main Zen, imports personal state, or persists the temporary bearer token.
 """
 import argparse
+import base64
 import html
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -41,10 +42,14 @@ class Fixture(BaseHTTPRequestHandler):
             content = '<p class="loading">Loading</p><script>setTimeout(()=>{document.querySelector(".results").innerHTML=' + json.dumps(rows) + '},500)</script>'
         next_link = '<a class="next" href="/?%s">Next</a>' % html.escape(urlencode({'q': query, 'page': 2})) if page == 1 else ''
         previous = '<a class="previous" href="/?%s">Previous</a>' % html.escape(urlencode({'q': query, 'page': 1})) if page == 2 else ''
+        if query == 'empty':
+            next_link = previous = ''
         body = ('<!doctype html><meta charset="utf-8"><title>Search fixture</title>'
-                '<main class="results">%s</main><nav>%s%s<a class="page" href="/?q=cable&page=2">2</a></nav>'
+                '<main class="results">%s</main><nav>%s%s<a class="page" href="/?%s">2</a></nav>'
                 '<span class="current">%d</span><span class="total-pages">2</span><span class="total-results">4</span>' %
-                (content, next_link, previous, page)).encode()
+                (content, next_link, previous, html.escape(urlencode({'q': query, 'page': 2})), page)).encode()
+        if query == 'empty':
+            body = body.replace(b'<span class="total-pages">2</span>', b'<span class="total-pages">0</span>').replace(b'<span class="total-results">4</span>', b'<span class="total-results">0</span>')
         self.send_response(200)
         self.send_header('Content-Type', 'text/html; charset=utf-8')
         self.send_header('Content-Length', str(len(body)))
@@ -61,6 +66,9 @@ class Probe:
         self.counter = 0
         self.token = self.endpoint = self.session = None
         self.searches = []
+        self.owned_tabs = set()
+        self.window = None
+        self.marker = None
 
     def chrome(self, source, args=None):
         self.bridge.verified()
@@ -93,6 +101,8 @@ class Probe:
         data = value.get('structuredContent')
         if not data:
             data = json.loads(value['content'][0]['text'])
+        if name == 'zen_search' and data.get('tabId'):
+            self.owned_tabs.add(data['tabId'])
         if name == 'zen_search' and data.get('searchId'):
             self.searches.append(data['searchId'])
         return data
@@ -125,7 +135,8 @@ class Probe:
 
     def close_search(self, value):
         if value.get('searchId'):
-            self.call('zen_search', {'action': 'close', 'searchId': value['searchId']})
+            outcome = self.call('zen_search', {'action': 'close', 'searchId': value['searchId']})
+            assert outcome.get('closed') is True, outcome
 
     def content(self, source, args=None):
         self.bridge.client.command('Marionette:SetContext', {'value': 'content'})
@@ -158,6 +169,7 @@ class Probe:
         before = set(self.bridge.client.command('WebDriver:GetWindowHandles'))
         pref = self.call('zen_tab', {'action': 'create', 'windowId': self.window, 'url': 'about:preferences#search', 'select': True})
         pref_id = pref['tab']['tabId']
+        self.owned_tabs.add(pref_id)
         try:
             handles = set(self.bridge.client.command('WebDriver:GetWindowHandles')) - before
             assert len(handles) == 1, handles
@@ -167,13 +179,15 @@ class Probe:
             self.wait_content("return document.querySelector('#zenMcpSearchEngine').value===arguments[0] && !document.querySelector('#zenMcpSearchTest').disabled".replace('arguments[0]', json.dumps(self.engine_id)))
             self.type('#zenMcpSearchQuery', 'cable')
             self.click('#zenMcpSearchTest')
-            preview = self.wait_content("const n=document.querySelector('#zenMcpSearchOutput');return n.textContent.includes('\"status\": \"ready\"') && n.textContent")
+            preview = self.wait_content("const n=document.querySelector('#zenMcpSearchOutput');return n.textContent.includes('\"status\": \"ready\"') && !document.querySelector('#zenMcpSearchTest').disabled && n.textContent")
             assert json.loads(preview)['status'] == 'ready'
             self.type('#zenMcpSearchTransform', "rows => rows.map(row => ({...row,title:row.title+' UI'}))")
             self.click('#zenMcpSearchSave')
             self.wait_content("return !document.querySelector('#zenMcpSearchTest').disabled")
             self.click('#zenMcpSearchTest')
             self.wait_content("return document.querySelector('#zenMcpSearchOutput').textContent.includes(' UI') && !document.querySelector('#zenMcpSearchTest').disabled")
+            image = self.bridge.screenshot()
+            (self.repo / '.zen-local/search-api/preferences.png').write_bytes(base64.b64decode(image))
             self.click('#zenMcpSearchReset')
             self.wait_content("return document.querySelector('#zenMcpSearchTransform').value==='' && !document.querySelector('#zenMcpSearchTest').disabled")
             saved = self.chrome("const {ZenMcpSearchSettings:s}=ChromeUtils.importESModule('resource:///modules/zen/mcp/ZenMcpSearchSettings.sys.mjs');return await s.get(arguments[0]);", [self.engine_id])
@@ -191,32 +205,36 @@ class Probe:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         origin = 'http://127.0.0.1:' + str(server.server_port)
         marker = 'search-probe-' + uuid.uuid4().hex
+        self.marker = marker
         try:
             grant = self.chrome("""
-              const win=Services.wm.getMostRecentWindow('navigator:browser');
               const {ZenMcpService:s}=ChromeUtils.importESModule('resource:///modules/zen/mcp/ZenMcpService.sys.mjs');
               const {SearchService}=ChromeUtils.importESModule('moz-src:///toolkit/components/search/SearchService.sys.mjs');
-              await s.init(); const wasEnabled=s.getStatus().enabled;
-              if(!wasEnabled) await s.setEnabled(true);
+              await s.init(); const win=s.getWindows()[0];
+              if(!win || win.__zenSearchProbe)throw new Error('No clean probe window available');
+              const p=win.__zenSearchProbe={marker:arguments[1],service:s,wasEnabled:s.getStatus().enabled,engineIds:[],grantId:null,original:win.gBrowser.selectedTab,baselineTabs:new Set(win.gBrowser.tabs)};
+              if(!p.wasEnabled)await s.setEnabled(true);
               const engine=await SearchService.addUserEngine({name:arguments[1],url:arguments[0]+'/?q={searchTerms}'});
-              const grant=await s.addClient(arguments[1]);
-              win.__zenSearchProbe={service:s,wasEnabled,engineIds:[engine.id],grantId:grant.client.id,original:win.gBrowser.selectedTab};
-              return {token:grant.token,endpoint:grant.endpoint,engineId:engine.id};
+              p.engineIds.push(engine.id);
+              const grant=await s.addClient(arguments[1]);p.grantId=grant.client.id;
+              return {token:grant.token,endpoint:grant.endpoint,engineId:engine.id,windowId:s.windowId(win)};
             """, [origin, marker])
             self.token, self.endpoint, self.engine_id = grant['token'], grant['endpoint'], grant['engineId']
+            self.window = grant['windowId']
             self.rpc('initialize', {'protocolVersion': '2025-11-25', 'capabilities': {}, 'clientInfo': {'name': marker, 'version': '1'}})
             self.rpc('notifications/initialized', {}, notify=True)
             state = self.rpc('tools/call', {'name': 'zen_browser_state', 'arguments': {}})['structuredContent']
             assert state['kind'] == 'playground' and state['processId'] == identity['pid'], state
             assert state['build']['sourceURL'].endswith(expected), state['build']
-            self.instance, self.window = state['instanceId'], state['windows'][0]['windowId']
+            self.instance = state['instanceId']
+            window_state = next(item for item in state['windows'] if item['windowId'] == self.window)
             names = [tool['name'] for tool in self.rpc('tools/list', {})['tools']]
             assert 'zen_search' in names and 'zen_search_engines' in names
             self.fixture_config(origin)
             first = self.start('cable')
             assert first.get('status') == 'ready' and len(first['items']) == 2, first
             assert first['pagination']['totalPages'] == 2 and first['pagination']['totalResults'] == 4, first
-            assert self.call('zen_browser_state')['windows'][0]['activeTabId'] == state['windows'][0]['activeTabId']
+            assert next(item for item in self.call('zen_browser_state')['windows'] if item['windowId'] == self.window)['activeTabId'] == window_state['activeTabId']
             second = self.call('zen_search', {'action': 'next', 'searchId': first['searchId']})
             assert second.get('pagination', {}).get('currentPage') == 2, second
             assert first['items'][0]['url'] != second['items'][0]['url'], second
@@ -231,7 +249,7 @@ class Probe:
                 if code:
                     assert value.get('error', {}).get('code') == code, value
                 else:
-                    assert value['status'] == 'empty' and value['items'] == [], value
+                    assert value['status'] == 'empty' and value['items'] == [] and value['pagination']['totalResults'] == 0 and not value['pagination']['next'], value
                 self.close_search(value)
             delayed = self.start('delayed')
             assert delayed.get('status') == 'ready' and len(delayed['items']) == 2, delayed
@@ -263,8 +281,9 @@ class Probe:
                     engine = self.chrome("""
                       const {SearchService}=ChromeUtils.importESModule('moz-src:///toolkit/components/search/SearchService.sys.mjs');
                       const e=await SearchService.addUserEngine({name:arguments[0],url:arguments[1]});
-                      Services.wm.getMostRecentWindow('navigator:browser').__zenSearchProbe.engineIds.push(e.id);return e.id;
-                    """, [marker + '-' + label, url])
+                      const {ZenMcpService:s}=ChromeUtils.importESModule('resource:///modules/zen/mcp/ZenMcpService.sys.mjs');
+                      const w=s.getWindow(arguments[2]);w.__zenSearchProbe.engineIds.push(e.id);return e.id;
+                    """, [marker + '-' + label, url, self.window])
                     for index, query in enumerate(queries):
                         value = self.start(query, engine=engine, timeoutMs=20000)
                         passed = value.get('status') == 'ready' and bool(value.get('items'))
@@ -272,11 +291,14 @@ class Probe:
                         if passed and index == 0 and value.get('pagination', {}).get('next'):
                             next_value = self.call('zen_search', {'action': 'next', 'searchId': value['searchId'], 'timeoutMs': 20000})
                             next_ok = next_value.get('status') == 'ready' and bool(next_value.get('items'))
+                            if next_ok:
+                                next_ok = any(item['url'] not in {old['url'] for old in value['items']} for item in next_value['items']) or next_value.get('pagination', {}).get('currentPage') != value.get('pagination', {}).get('currentPage')
                             if value.get('pagination', {}).get('mode') == 'append' and next_ok:
                                 next_ok = not ({item['url'] for item in value['items']} & {item['url'] for item in next_value['items']})
                             self.record('live-next-' + label, result='pass' if next_ok else 'failed', count=len(next_value.get('items', [])), error=next_value.get('error', {}).get('code'))
+                        elif passed and index == 0:
+                            self.record('live-next-' + label, result='not_run', reason='No next control observed')
                         self.close_search(value)
-            self.record('cleanup', result='pass')
         finally:
             try:
                 if self.token:
@@ -285,15 +307,23 @@ class Probe:
                             self.call('zen_search', {'action': 'close', 'searchId': search_id})
                         except Exception:
                             pass
-                self.chrome("""
-                  const win=Services.wm.getMostRecentWindow('navigator:browser');const p=win.__zenSearchProbe;
-                  if(!p)return true;
+                cleanup = self.chrome("""
+                  const {ZenMcpService:s}=ChromeUtils.importESModule('resource:///modules/zen/mcp/ZenMcpService.sys.mjs');
+                  const win=s.getWindows().find(w=>w.__zenSearchProbe?.marker===arguments[0]);
+                  if(!win)return {absent:true,remainingTabs:0,enginesRemoved:true,grantRemoved:true,baselinePreserved:true};
+                  const p=win.__zenSearchProbe;
                   const {SearchService}=ChromeUtils.importESModule('moz-src:///toolkit/components/search/SearchService.sys.mjs');
                   const {ZenMcpSearchSettings}=ChromeUtils.importESModule('resource:///modules/zen/mcp/ZenMcpSearchSettings.sys.mjs');
                   for(const id of p.engineIds){await ZenMcpSearchSettings.remove(id);const e=SearchService.getEngineById(id);if(e)await SearchService.removeEngine(e);}
-                  await p.service.revokeClient(p.grantId);if(!p.wasEnabled)await p.service.setEnabled(false);
-                  if(p.original?.isConnected)win.gBrowser.selectedTab=p.original;delete win.__zenSearchProbe;return true;
-                """)
+                  if(p.grantId)await s.revokeClient(p.grantId);
+                  const report={remainingTabs:s.getWindows().flatMap(w=>s.listTabs(w)).filter(t=>arguments[1].includes(s.tabId(t))&&!t.closing).length,enginesRemoved:p.engineIds.every(id=>!SearchService.getEngineById(id)),grantRemoved:!s.getStatus().clients.some(c=>c.id===p.grantId),baselinePreserved:[...p.baselineTabs].every(t=>t.isConnected)};
+                  if(!p.wasEnabled)await s.setEnabled(false);
+                  if(p.original?.isConnected)win.gBrowser.selectedTab=p.original;
+                  delete win.__zenSearchProbe;return report;
+                """, [marker, list(self.owned_tabs)])
+                cleanup_ok = cleanup['remainingTabs'] == 0 and cleanup['enginesRemoved'] and cleanup['grantRemoved'] and cleanup['baselinePreserved']
+                self.record('cleanup', result='pass' if cleanup_ok else 'failed', **cleanup)
+                assert cleanup_ok, cleanup
             finally:
                 server.shutdown()
                 self.bridge.close()

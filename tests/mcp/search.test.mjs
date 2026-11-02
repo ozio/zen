@@ -146,13 +146,14 @@ function harness(options = {}) {
             this.currentURI = options.redirect
               ? { spec: options.redirect }
               : uri;
-            if (options.redirect)
+            if (options.redirect) {
               this.listener?.onLocationChange(
                 { isTopLevel: true },
                 { QueryInterface: () => ({ originalURI: uri }) },
                 this.currentURI,
                 0,
               );
+            }
             calls.push({ load: uri.spec, config });
           },
         };
@@ -675,4 +676,19 @@ test("cancelling after a proved HTTP redirect closes its unchanged owned tab", a
   );
   assert.equal(h.tabs.size, 0);
   assert.equal(h.provider.sessions.size, 0);
+});
+
+test("a failed session cannot navigate using a missing or failed result snapshot", async () => {
+  const h = harness({ state: { state: "challenge", items: [] } });
+  const first = await h.start();
+  const next = await h.call("next", first.structuredContent.searchId);
+  assert.equal(errorData(next).code, "search_target_changed");
+  assert.equal(
+    h.calls.filter(
+      (item) =>
+        item.name === "zen_page_navigate" || item.name === "zen_page_action",
+    ).length,
+    0,
+  );
+  h.provider.destroy();
 });

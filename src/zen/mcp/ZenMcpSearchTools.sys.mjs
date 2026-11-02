@@ -332,6 +332,11 @@ export class ZenMcpSearchTools {
   }
 
   async continueSession(args, session, client, signal, limit) {
+    requireValue(
+      session.snapshot && !session.failed,
+      "search_target_changed",
+      "This session has no usable completed result; start a new search after resolving its error",
+    );
     const action = args.action;
     let changedFrom = null;
     this.assertTarget(session);
@@ -597,6 +602,9 @@ export class ZenMcpSearchTools {
         session?.navigationCleanup?.();
       }
       const code = error.code ?? "search_adapter_broken";
+      if (session && code === "search_adapter_broken") {
+        session.failed = true;
+      }
       const data = {
         instanceId: this.service.instanceId,
         ...(session

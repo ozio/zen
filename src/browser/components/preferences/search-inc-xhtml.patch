@@ -3,7 +3,7 @@ diff --git a/browser/components/preferences/search.inc.xhtml b/browser/component
 +++ b/browser/components/preferences/search.inc.xhtml
 @@ -3,6 +3,7 @@
     - You can obtain one at http://mozilla.org/MPL/2.0/. -->
- 
+
      <script src="chrome://browser/content/preferences/search.js"/>
 +    <script src="chrome://browser/content/preferences/zen-search-mcp.js"/>
      <html:template id="template-paneSearch">
