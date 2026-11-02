@@ -18,6 +18,56 @@ var gZenSearchMcpPane = {
   _controller: null,
   _provider: null,
 
+  register() {
+    if (this._registered || this._disposed) {
+      return;
+    }
+    this._registered = true;
+    // Firefox's redesigned SettingPane initializes its own groups rather than
+    // calling gSearchPane.init(). Scope the notification to this preferences
+    // window so opening Search elsewhere cannot initialize this editor.
+    Services.obs.addObserver(this, "search-pane-loaded");
+    this._paneObserving = true;
+    this._listen(window, "pagehide", () => this.destroy());
+    this._listen(document, "paneshown", (event) => {
+      const category = event.detail?.category;
+      if (this._modernMounted && category && category !== "paneSearchResults") {
+        this._element("zenMcpSearchGroup").hidden = category !== "paneSearch";
+      }
+    });
+  },
+
+  _listen(target, type, callback) {
+    target.addEventListener(type, callback);
+    this._listeners.push({ target, type, callback });
+  },
+
+  _mountModern() {
+    const pane = document.querySelector(
+      'setting-pane[data-category="paneSearch"]',
+    );
+    const parent = pane?.parentElement;
+    const template = this._element("template-paneSearch");
+    const group =
+      this._element("zenMcpSearchGroup") ??
+      template?.content.querySelector("#zenMcpSearchGroup");
+    if (!group || parent?.id !== "mainPrefPane") {
+      return false;
+    }
+    // Keep the extension outside SettingPane's Lit-managed render subtree.
+    // Move only our group; the rest of the classic template stays inactive.
+    if (
+      group.parentElement !== parent ||
+      group.previousElementSibling !== pane
+    ) {
+      parent.insertBefore(group, pane.nextSibling);
+    }
+    this._modernMounted = true;
+    const category = window.gLastCategory?.category;
+    group.hidden = category ? category !== "paneSearch" : pane.hidden;
+    return true;
+  },
+
   _modules() {
     if (!this._imports) {
       this._imports = {
@@ -114,18 +164,19 @@ var gZenSearchMcpPane = {
 
   async init() {
     if (this._initialized || this._disposed) {
+      await this._initPromise;
+      return;
+    }
+    const group = this._element("zenMcpSearchGroup");
+    if (!group) {
       return;
     }
     this._initialized = true;
-    for (const element of this._element("zenMcpSearchGroup").querySelectorAll(
-      "[data-zen-search-message]",
-    )) {
+    for (const element of group.querySelectorAll("[data-zen-search-message]")) {
       element.textContent = this._message(element.dataset.zenSearchMessage);
     }
-    const listen = (target, type, callback) => {
-      target.addEventListener(type, callback);
-      this._listeners.push({ target, type, callback });
-    };
+    const listen = (target, type, callback) =>
+      this._listen(target, type, callback);
     listen(this._element("zenMcpSearchEngine"), "change", () => {
       this._rememberDraft();
       void this._run(() =>
@@ -160,13 +211,25 @@ var gZenSearchMcpPane = {
     listen(this._element("zenMcpSearchTest"), "click", () => {
       void this._run(() => this._test());
     });
-    listen(window, "pagehide", () => this.destroy());
     Services.obs.addObserver(this, "browser-search-engine-modified");
     this._observing = true;
-    await this._run(() => this._refreshEngines());
+    this._initPromise = this._run(() => this._refreshEngines());
+    await this._initPromise;
   },
 
-  observe() {
+  observe(subject, topic) {
+    if (this._disposed) {
+      return;
+    }
+    if (topic === "search-pane-loaded") {
+      if (subject === window && this._mountModern()) {
+        void this.init();
+      }
+      return;
+    }
+    if (topic !== "browser-search-engine-modified" || !this._initialized) {
+      return;
+    }
     if (!this._busy && !this._disposed) {
       this._rememberDraft();
       void this._run(() => this._refreshEngines());
@@ -436,5 +499,11 @@ var gZenSearchMcpPane = {
       Services.obs.removeObserver(this, "browser-search-engine-modified");
       this._observing = false;
     }
+    if (this._paneObserving) {
+      Services.obs.removeObserver(this, "search-pane-loaded");
+      this._paneObserving = false;
+    }
   },
 };
+
+gZenSearchMcpPane.register();

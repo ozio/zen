@@ -185,6 +185,8 @@ class UiElement {
     this.textContent = "";
     this.disabled = false;
     this.checked = false;
+    this.hidden = false;
+    this.parentElement = null;
     this.dataset = {};
     this.children = [];
     this.listeners = new Map();
@@ -204,14 +206,62 @@ class UiElement {
   setAttribute(key, value) {
     this.attributes.set(key, value);
   }
-  querySelectorAll() {
-    return [];
+  getAttribute(key) {
+    return this.attributes.get(key) ?? null;
+  }
+  dispatchEvent(event) {
+    for (const fn of this.listeners.get(event.type) ?? []) {
+      fn(event);
+    }
+  }
+  querySelectorAll(selector) {
+    const matches = [];
+    for (const child of this.children) {
+      if (
+        (selector.startsWith("#") && child.id === selector.slice(1)) ||
+        (selector === 'setting-pane[data-category="paneSearch"]' &&
+          child.localName === "setting-pane" &&
+          child.getAttribute("data-category") === "paneSearch")
+      ) {
+        matches.push(child);
+      }
+      matches.push(...child.querySelectorAll(selector));
+    }
+    return matches;
+  }
+  querySelector(selector) {
+    return this.querySelectorAll(selector)[0] ?? null;
   }
   appendChild(child) {
-    this.children.push(child);
+    return this.insertBefore(child, null);
+  }
+  insertBefore(child, before) {
+    child.remove();
+    const index = before ? this.children.indexOf(before) : this.children.length;
+    assert.ok(index >= 0);
+    this.children.splice(index, 0, child);
+    child.parentElement = this;
+    return child;
+  }
+  remove() {
+    if (this.parentElement) {
+      const siblings = this.parentElement.children;
+      siblings.splice(siblings.indexOf(this), 1);
+      this.parentElement = null;
+    }
+  }
+  get nextSibling() {
+    const siblings = this.parentElement?.children ?? [];
+    return siblings[siblings.indexOf(this) + 1] ?? null;
+  }
+  get previousElementSibling() {
+    const siblings = this.parentElement?.children ?? [];
+    return siblings[siblings.indexOf(this) - 1] ?? null;
   }
   replaceChildren() {
-    this.children = [];
+    for (const child of [...this.children]) {
+      child.remove();
+    }
   }
 }
 
@@ -220,6 +270,9 @@ async function paneHarness({
   searchError,
   searchResponse,
   deferSearch = false,
+  modern = false,
+  autoInit = !modern,
+  category = "paneSearch",
 } = {}) {
   const elements = new Map();
   const element = (id) => {
@@ -230,10 +283,55 @@ async function paneHarness({
   };
   const browserWindow = {};
   const win = new UiElement();
+  win.gLastCategory = { category };
   win.browsingContext = {
     top: { embedderElement: { ownerGlobal: browserWindow } },
   };
-  const observers = new Set();
+  const observers = new Map();
+  const notify = (subject, topic) => {
+    for (const observer of [...(observers.get(topic) ?? [])]) {
+      observer.observe(subject, topic);
+    }
+  };
+  const doc = new UiElement("document");
+  const main = element("mainPrefPane");
+  doc.appendChild(main);
+  const group = element("zenMcpSearchGroup");
+  group.setAttribute("data-category", "paneSearch");
+  group.hidden = true;
+  for (const id of [
+    "zenMcpSearchEngine",
+    "zenMcpSearchEnabled",
+    "zenMcpSearchAdapter",
+    "zenMcpSearchAdapterStatus",
+    "zenMcpSearchTransform",
+    "zenMcpSearchSave",
+    "zenMcpSearchReset",
+    "zenMcpSearchQuery",
+    "zenMcpSearchTest",
+    "zenMcpSearchStatus",
+    "zenMcpSearchOutput",
+  ]) {
+    group.appendChild(element(id));
+  }
+  const template = element("template-paneSearch");
+  template.content = new UiElement("template-content");
+  const classicNativeGroup = element("oneClickSearchProvidersGroup");
+  classicNativeGroup.appendChild(element("engineList"));
+  template.content.appendChild(classicNativeGroup);
+  const nativePane = element("nativeSearchPane");
+  nativePane.localName = "setting-pane";
+  nativePane.setAttribute("data-category", "paneSearch");
+  nativePane.appendChild(element("nativeLitSection"));
+  if (modern) {
+    template.content.appendChild(group);
+    main.appendChild(template);
+    main.appendChild(nativePane);
+  } else {
+    main.appendChild(group);
+  }
+  doc.getElementById = (id) => doc.querySelector(`#${id}`);
+  doc.createElementNS = () => new UiElement();
   const prefs = new Prefs();
   const settings = new SearchSettingsStore(prefs);
   const engine = {
@@ -305,17 +403,27 @@ async function paneHarness({
     Set,
     AbortController,
     console,
-    document: {
-      getElementById: element,
-      createElementNS: () => new UiElement(),
-    },
+    document: doc,
     window: win,
     Services: {
       locale: { appLocaleAsBCP47: "en-US" },
       uuid: { generateUUID: () => "test-settings-client" },
       obs: {
-        addObserver: (value) => observers.add(value),
-        removeObserver: (value) => observers.delete(value),
+        addObserver: (value, topic) => {
+          const registered = observers.get(topic) ?? new Set();
+          registered.add(value);
+          observers.set(topic, registered);
+        },
+        removeObserver: (value, topic) => {
+          const registered = observers.get(topic);
+          assert.ok(
+            registered?.delete(value),
+            `Registered observer for ${topic} exists`,
+          );
+          if (!registered.size) {
+            observers.delete(topic);
+          }
+        },
       },
     },
     ChromeUtils: {
@@ -342,7 +450,9 @@ async function paneHarness({
   });
   vm.runInContext(uiSource, context);
   const pane = context.gZenSearchMcpPane;
-  await pane.init();
+  if (autoInit) {
+    await pane.init();
+  }
   return {
     pane,
     element,
@@ -353,13 +463,20 @@ async function paneHarness({
     win,
     release,
     started,
+    doc,
+    main,
+    group,
+    template,
+    nativePane,
+    classicNativeGroup,
+    notify,
   };
 }
 
 test("settings pane initializes once, saves built-in without freezing it and restores overrides", async () => {
   const { pane, element, settings, observers, win } = await paneHarness();
   await pane.init();
-  assert.equal(observers.size, 1);
+  assert.equal(observers.size, 2);
   assert.equal(element("zenMcpSearchSave").listeners.get("click").length, 1);
   assert.equal(element("zenMcpSearchEngine").children.length, 2);
   assert.equal(element("zenMcpSearchEnabled").checked, true);
@@ -383,6 +500,115 @@ test("settings pane initializes once, saves built-in without freezing it and res
   pane.destroy();
   assert.equal(observers.size, 0);
   assert.ok([...win.listeners.values()].every((list) => !list.length));
+});
+
+test("redesigned Search notification mounts only the MCP group in its own window", async () => {
+  const h = await paneHarness({ modern: true });
+  const nativeChildren = [...h.nativePane.children];
+  assert.equal(h.doc.getElementById("zenMcpSearchGroup"), null);
+  assert.equal(h.pane._initialized, false);
+  assert.equal(
+    h.observers.size,
+    1,
+    "Observer is registered before either pane initializes",
+  );
+  await h.pane.init();
+  assert.equal(
+    h.pane._initialized,
+    false,
+    "Inactive legacy template is not force-instantiated",
+  );
+  h.notify({}, "search-pane-loaded");
+  assert.equal(h.doc.getElementById("zenMcpSearchGroup"), null);
+  h.notify(h.win, "search-pane-loaded");
+  await h.pane._initPromise;
+  assert.equal(h.doc.getElementById("zenMcpSearchGroup"), h.group);
+  assert.equal(h.group.parentElement, h.main);
+  assert.equal(h.group.previousElementSibling, h.nativePane);
+  assert.equal(h.group.hidden, false);
+  assert.deepEqual(
+    h.nativePane.children,
+    nativeChildren,
+    "Lit-managed native content is untouched",
+  );
+  assert.deepEqual(h.template.content.children, [h.classicNativeGroup]);
+  assert.equal(
+    h.doc.getElementById("engineList"),
+    null,
+    "Native Search shortcuts are not duplicated from legacy template",
+  );
+  assert.equal(h.element("zenMcpSearchEngine").children.length, 2);
+  h.pane.destroy();
+});
+
+test("modern Search remount notifications and native rerenders preserve one initialized editor", async () => {
+  const h = await paneHarness({ modern: true });
+  h.notify(h.win, "search-pane-loaded");
+  await h.pane._initPromise;
+  h.element("zenMcpSearchTransform").value = "rows => rows.slice(0, 1)";
+  h.nativePane.replaceChildren();
+  const replacement = new UiElement("replacement-native-section");
+  h.nativePane.appendChild(replacement);
+  h.notify(h.win, "search-pane-loaded");
+  h.notify(h.win, "search-pane-loaded");
+  await h.pane.init();
+  assert.equal(h.main.querySelectorAll("#zenMcpSearchGroup").length, 1);
+  assert.equal(h.element("zenMcpSearchSave").listeners.get("click").length, 1);
+  assert.equal(h.element("zenMcpSearchEngine").children.length, 2);
+  assert.equal(
+    h.element("zenMcpSearchTransform").value,
+    "rows => rows.slice(0, 1)",
+  );
+  assert.deepEqual(h.nativePane.children, [replacement]);
+  assert.equal(h.observers.size, 2);
+  h.pane.destroy();
+});
+
+test("modern editor follows category visibility without overriding settings search results", async () => {
+  const h = await paneHarness({ modern: true, category: "paneGeneral" });
+  h.notify(h.win, "search-pane-loaded");
+  await h.pane._initPromise;
+  assert.equal(h.group.hidden, true);
+  h.doc.dispatchEvent({
+    type: "paneshown",
+    detail: { category: "paneSearch" },
+  });
+  assert.equal(h.group.hidden, false);
+  h.doc.dispatchEvent({
+    type: "paneshown",
+    detail: { category: "paneGeneral" },
+  });
+  assert.equal(h.group.hidden, true);
+  h.group.hidden = false;
+  h.doc.dispatchEvent({
+    type: "paneshown",
+    detail: { category: "paneSearchResults" },
+  });
+  assert.equal(
+    h.group.hidden,
+    false,
+    "Search-result matching owns visibility on its pane",
+  );
+  h.group.hidden = true;
+  h.doc.dispatchEvent({
+    type: "paneshown",
+    detail: { category: "paneSearchResults" },
+  });
+  assert.equal(h.group.hidden, true);
+  h.pane.destroy();
+});
+
+test("pagehide before modern Search init removes registration and prevents late mounting", async () => {
+  const h = await paneHarness({ modern: true });
+  assert.equal(h.observers.size, 1);
+  h.win.dispatchEvent({ type: "pagehide" });
+  assert.equal(h.observers.size, 0);
+  assert.ok([...h.win.listeners.values()].every((list) => !list.length));
+  assert.ok([...h.doc.listeners.values()].every((list) => !list.length));
+  h.notify(h.win, "search-pane-loaded");
+  await h.pane.init();
+  assert.equal(h.pane._initialized, false);
+  assert.equal(h.doc.getElementById("zenMcpSearchGroup"), null);
 });
 
 test("engine switching preserves unsaved drafts independently", async () => {

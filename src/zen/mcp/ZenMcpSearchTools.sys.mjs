@@ -332,6 +332,15 @@ export class ZenMcpSearchTools {
       lastActionUncertain: false,
     };
     this.sessions.set(session.id, session);
+    const tabContainer = ownerWindow(tab)?.gBrowser.tabContainer;
+    const onSelect = (event) => {
+      if (event.target === tab) {
+        session.takenOver = true;
+      }
+    };
+    tabContainer?.addEventListener("TabSelect", onSelect);
+    session.ownershipCleanup = () =>
+      tabContainer?.removeEventListener("TabSelect", onSelect);
     return { session, submission };
   }
 
@@ -716,13 +725,33 @@ export class ZenMcpSearchTools {
         } catch {}
         const sameDocument =
           flags & Ci.nsIWebProgressListener.LOCATION_CHANGE_SAME_DOCUMENT;
+        let extendedSubmission = false;
+        try {
+          const initial = new URL(targetURL);
+          const source = new URL(original);
+          // Some sites restart the request with extra tracking parameters
+          // before an HTTP redirect (Google adds sei before /sorry/). Keep
+          // every submitted query value intact; changed queries/pages are
+          // separate navigation and must not become our cleanup target.
+          extendedSubmission =
+            !!initial.search &&
+            initial.origin === source.origin &&
+            initial.pathname === source.pathname &&
+            [...new Set(initial.searchParams.keys())].every(
+              (key) =>
+                JSON.stringify(initial.searchParams.getAll(key)) ===
+                JSON.stringify(source.searchParams.getAll(key)),
+            );
+        } catch {}
         // Follow only this navigation's redirect chain. Same-document SPA
         // changes while the owned background navigation settles are included;
         // unrelated later user navigation never becomes our cleanup target.
         if (
-          original === targetURL ||
-          (sameDocument &&
-            ownerWindow(session.tab)?.gBrowser.selectedTab !== session.tab)
+          !session.takenOver &&
+          (original === targetURL ||
+            extendedSubmission ||
+            (sameDocument &&
+              ownerWindow(session.tab)?.gBrowser.selectedTab !== session.tab))
         ) {
           session.expectedURL = location.spec;
         }
@@ -995,6 +1024,7 @@ export class ZenMcpSearchTools {
 
   release(session) {
     this.sessions.delete(session.id);
+    session.ownershipCleanup?.();
     session.navigationCleanup?.();
     session.running?.abort();
     if (session.keepTab) {

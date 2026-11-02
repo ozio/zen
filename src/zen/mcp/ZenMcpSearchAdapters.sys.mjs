@@ -54,12 +54,8 @@ const definitions = [
     rows: '[data-testid="item-cell"]:has(a[data-testid="thumbnail-link"]), [data-testid="item-cell"]:has(a[href*="/item/"])',
     fields: {
       title: {
-        selector: [
-          '[data-testid="thumbnail-item-name"]',
-          '[data-testid="item-name"]',
-          "img[alt]",
-        ],
-        attribute: undefined,
+        selector: "img[alt]",
+        attribute: "alt",
       },
       url: {
         selector: ['a[data-testid="thumbnail-link"]', 'a[href*="/item/"]'],
@@ -71,7 +67,7 @@ const definitions = [
       image: { selector: "img", attribute: "src" },
     },
     ready:
-      '[data-testid="search-results"], [data-testid="search-result"], main',
+      '[data-testid="search-item-grid"], [data-testid="search-results"], [data-testid="search-result"]',
     empty: [
       '[data-testid="no-results"]',
       '[data-testid="search-no-result"]',

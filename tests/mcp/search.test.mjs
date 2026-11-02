@@ -90,6 +90,7 @@ function harness(options = {}) {
     calls = [];
   const win = {
     gBrowser: {
+      tabContainer: new EventTarget(),
       selectedTab: { unrelated: true },
       removeTab(tab) {
         tabs.delete(tab.id);
@@ -153,7 +154,11 @@ function harness(options = {}) {
             if (options.redirect) {
               this.listener?.onLocationChange(
                 { isTopLevel: true },
-                { QueryInterface: () => ({ originalURI: uri }) },
+                {
+                  QueryInterface: () => ({
+                    originalURI: { spec: options.redirectOriginal ?? uri.spec },
+                  }),
+                },
                 this.currentURI,
                 0,
               );
@@ -721,4 +726,31 @@ test("unexpected browser failures are distinct from repairable adapter errors an
   assert.equal(errorData(result).repairable, false);
   assert.ok(!JSON.stringify(result).includes("private internal detail"));
   h.provider.destroy();
+});
+
+test("site-added parameters preserve redirect ownership but replaced query values do not", async () => {
+  for (const [original, expected] of [
+    ["https://www.amazon.co.jp/s?k=test&trace=site", "ready"],
+    ["https://www.amazon.co.jp/s?k=other", "search_target_changed"],
+    ["https://other.example/s?k=test", "search_target_changed"],
+  ]) {
+    const h = harness({
+      redirect: "https://www.amazon.co.jp/s?k=canonical",
+      redirectOriginal: original,
+    });
+    const value = await h.start({ query: "test" });
+    assert.equal(value.status ?? errorData(value).code, expected);
+    h.provider.destroy();
+  }
+});
+
+test("selecting then leaving a search tab permanently transfers ownership", async () => {
+  const h = harness();
+  const value = await h.start();
+  const tab = h.tabs.get(value.tabId);
+  const selected = new Event("TabSelect");
+  Object.defineProperty(selected, "target", { value: tab });
+  h.win.gBrowser.tabContainer.dispatchEvent(selected);
+  assert.equal((await h.call("close", value.searchId)).closed, false);
+  assert.equal(h.tabs.size, 1);
 });

@@ -43,12 +43,19 @@ class Fixture(BaseHTTPRequestHandler):
         if query == 'cookie':
             Fixture.saw_strict_cookie = ('zen-search-probe=' + Fixture.expected_cookie) in self.headers.get('Cookie', '')
         page = int(args.get('page', ['1'])[0])
+        if query == 'redirect' and 'trace' in args:
+            self.send_response(302)
+            self.send_header('Location', '/?q=challenge')
+            self.end_headers()
+            return
         special = {'empty': '<p class="empty">No results</p>',
                    'broken': '', 'challenge': '<p class="challenge">Challenge</p>',
                    'login': '<form class="login"><input type="password"></form>', 'slow': '<p class="loading">Loading</p>'}
         rows = ''.join('<article><a class="title" href="/item/%d">%s %d</a><span class="price">JPY 1200</span></article>' %
                        (n, html.escape(query), n) for n in range(page * 2 - 1, page * 2 + 1))
         content = special.get(query, rows)
+        if query == 'redirect':
+            content = '<script>location.replace("/?q=redirect&trace=site")</script>'
         if query == 'delayed':
             content = '<p class="loading">Loading</p><script>setTimeout(()=>{document.querySelector(".results").innerHTML=' + json.dumps(rows) + '},500)</script>'
         next_link = '<a class="next" href="/?%s">Next</a>' % html.escape(urlencode({'q': query, 'page': 2})) if page == 1 else ''
@@ -272,7 +279,7 @@ class Probe:
             assert posted.get('status') == 'ready' and Fixture.post_query == '日本語 & cable', posted
             self.close_search(posted)
             self.record('native-strict-cookie-and-post-submission', result='pass')
-            for query, code in [('empty', None), ('broken', 'search_adapter_broken'), ('challenge', 'search_challenge'), ('login', 'search_login_required'), ('slow', 'search_timeout')]:
+            for query, code in [('empty', None), ('broken', 'search_adapter_broken'), ('challenge', 'search_challenge'), ('redirect', 'search_challenge'), ('login', 'search_login_required'), ('slow', 'search_timeout')]:
                 value = self.start(query, timeoutMs=1200)
                 if code:
                     assert value.get('error', {}).get('code') == code, value
@@ -315,7 +322,9 @@ class Probe:
                     for index, query in enumerate(queries):
                         value = self.start(query, engine=engine, timeoutMs=20000)
                         passed = value.get('status') == 'ready' and bool(value.get('items'))
-                        self.record('live-' + label, result='pass' if passed else 'failed', count=len(value.get('items', [])), error=value.get('error', {}).get('code'), next=bool(value.get('pagination', {}).get('next')))
+                        code = value.get('error', {}).get('code')
+                        blocked = code in ('search_challenge', 'search_login_required')
+                        self.record('live-' + label, result='pass' if passed else 'blocked' if blocked else 'failed', count=len(value.get('items', [])), error=code, next=bool(value.get('pagination', {}).get('next')))
                         if passed and index == 0 and value.get('pagination', {}).get('next'):
                             next_value = self.call('zen_search', {'action': 'next', 'searchId': value['searchId'], 'timeoutMs': 20000})
                             next_ok = next_value.get('status') == 'ready' and bool(next_value.get('items'))

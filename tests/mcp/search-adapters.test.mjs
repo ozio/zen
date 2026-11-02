@@ -614,3 +614,26 @@ test("collector refuses invalid CSS and out-of-scope documents as repairable ada
   win.document.documentURI = "https://unrelated.example/search";
   assert.throws(() => snapshotSearchDocument(win, adapter()), /outside/);
 });
+
+test("Mercari cards extract the visible product image alternative as their title", () => {
+  const mercari = findSearchAdapter(
+    "https://jp.mercari.com/search?keyword=cable",
+  );
+  const card = new FakeElement("li");
+  const image = new FakeElement("img", "", {
+    alt: "USB-C ケーブルのサムネイル",
+  });
+  const link = new FakeElement("a", "", { href: "/item/m12345" });
+  card.selectors.set("img[alt]", [image]);
+  card.selectors.set('a[data-testid="thumbnail-link"]', [link]);
+  const win = fixtureWindow([card]);
+  win.document.documentURI = "https://jp.mercari.com/search?keyword=cable";
+  win.document.selectors.set(mercari.rows, [card]);
+  const snapshot = snapshotSearchDocument(win, mercari);
+  assert.equal(snapshot.state, "ready");
+  assert.equal(snapshot.items[0].title, "USB-C ケーブルのサムネイル");
+  assert.equal(
+    normalizeSearchItems(snapshot.items, win.document.documentURI)[0].url,
+    "https://jp.mercari.com/item/m12345",
+  );
+});
