@@ -1,48 +1,80 @@
 diff --git a/toolkit/components/pictureinpicture/PictureInPicture.sys.mjs b/toolkit/components/pictureinpicture/PictureInPicture.sys.mjs
-index 363f9f5089cc4dff15cf4dda61f701b796dc0ee7..ae1eefe23d3da78de26e6547689425fa4e088e9e 100644
 --- a/toolkit/components/pictureinpicture/PictureInPicture.sys.mjs
 +++ b/toolkit/components/pictureinpicture/PictureInPicture.sys.mjs
-@@ -140,6 +140,9 @@ export class PictureInPictureToggleParent extends JSWindowActorParent {
-         if (browser.documentGlobal.gBrowser.selectedBrowser == browser) {
-           break;
-         }
-+        if (browser.audioMuted) {
+@@ -147,17 +147,11 @@
+         // The page is hidden because its tab was switched away from
+         // (enable-when-switching-tabs), or because its window was minimized or
+         // covered while the tab stayed selected (enable-when-occluded).
+-        let win = browser.documentGlobal;
+-        let tabStillSelected = win.gBrowser.selectedBrowser == browser;
+-        if (tabStillSelected) {
+-          if (
+-            !lazy.PIP_WHEN_OCCLUDED ||
+-            !isWindowOutOfSight(win) ||
+-            PictureInPicture.weakOccludedBrowserClosedDeliberately.has(browser)
+-          ) {
+-            break;
+-          }
+-        } else if (!lazy.PIP_WHEN_SWITCHING_TABS) {
++        if (!PictureInPicture.canAutoPipBrowser(browser)) {
 +          break;
 +        }
-         let actor = browsingContext.currentWindowGlobal.getActor(
-           "PictureInPictureLauncher"
-         );
-@@ -278,6 +281,9 @@ export var PictureInPicture = {
++
++        if (browser.audioMuted) {
+           break;
+         }
+
+@@ -306,6 +300,9 @@
    // Maps auto pip browser to PictureInPictureParent actor
    weakAutoPipBrowserToParent: new WeakMap(),
- 
+
 +  // Serialize automatic requests while the asynchronous player is opening.
 +  weakAutoPipPendingBrowsers: new WeakSet(),
 +
    // Browsers with deliberately closed PiP windows; suppresses auto-toggle.
    weakAutoPipBrowserClosedDeliberately: new WeakSet(),
- 
-@@ -561,7 +567,7 @@ export var PictureInPicture = {
+
+@@ -462,7 +459,6 @@
+    */
+   removeOriginatingWinFromWeakMap(browser) {
+     let parentWin = browser?.documentGlobal;
+-
+     if (!parentWin) {
+       return;
+     }
+@@ -636,7 +632,7 @@
      // focus the tab's window
      tab.documentGlobal.focus();
- 
+
 -    gBrowser.selectedTab = tab;
 +    browser?.documentGlobal?.gZenWorkspaces.switchIfNeeded(browser);
      await this.closeSinglePipWindow({ reason: "Unpip", actorRef: pipActor });
    },
- 
-@@ -1019,7 +1025,39 @@ export var PictureInPicture = {
+
+@@ -1125,8 +1121,51 @@
+    *   Resolves once the Picture in Picture window has been created, and
     *   the player component inside it has finished loading.
     */
++  // Recheck the trigger at request time and after asynchronous player setup.
++  // Auto ownership still comes from the child, never docshell visibility.
++  canAutoPipBrowser(browser) {
++    const win = browser?.documentGlobal;
++    if (!win) {
++      return false;
++    }
++    if (win.gBrowser.selectedBrowser === browser) {
++      return lazy.PIP_WHEN_OCCLUDED && isWindowOutOfSight(win) &&
++        !this.weakOccludedBrowserClosedDeliberately.has(browser);
++    }
++    return lazy.PIP_WHEN_SWITCHING_TABS;
++  },
++
    async handlePictureInPictureRequest(wgp, videoData) {
 +    const isAutoPip = !!videoData.isAutoPip;
 +    let browser = wgp.browsingContext.top.embedderElement;
-+    let parentWin = browser?.documentGlobal;
 +    if (
 +      isAutoPip &&
-+      (!lazy.PIP_WHEN_SWITCHING_TABS ||
-+        !parentWin ||
-+        parentWin.gBrowser.selectedBrowser === browser ||
++      (!this.canAutoPipBrowser(browser) ||
 +        browser.audioMuted ||
 +        !videoData.playing ||
 +        videoData.isMuted ||
@@ -68,46 +100,48 @@ index 363f9f5089cc4dff15cf4dda61f701b796dc0ee7..ae1eefe23d3da78de26e6547689425fa
 +    const isAutoPip = !!videoData.isAutoPip;
 +    let browser = wgp.browsingContext.top.embedderElement;
 +    let parentWin = browser.documentGlobal;
- 
+
      if (isApiRequest) {
        await this.closeApiPipWindowIfOpen();
-@@ -1034,9 +1072,6 @@ export var PictureInPicture = {
+@@ -1140,9 +1179,6 @@
+     Glean.pictureinpicture.mostConcurrentPlayers.set(
        this.maxConcurrentPlayerCount
      );
- 
+-
 -    let browser = wgp.browsingContext.top.embedderElement;
 -    let parentWin = browser.documentGlobal;
--
+
      let win = await this.openPipWindow(parentWin, videoData);
      win.setIsPlayingState(videoData.playing);
-     win.setIsMutedState(videoData.isMuted);
-@@ -1062,11 +1097,14 @@ export var PictureInPicture = {
+@@ -1169,13 +1205,13 @@
      this.weakWinToBrowser.set(win, browser);
      this.addPiPBrowserToWeakMap(browser);
      this.addOriginatingWinToWeakMap(browser);
--    if (lazy.PIP_WHEN_SWITCHING_TABS && !browser.docShellIsActive) {
+-    if (
+-      (lazy.PIP_WHEN_SWITCHING_TABS || lazy.PIP_WHEN_OCCLUDED) &&
+-      !browser.docShellIsActive
+-    ) {
 -      // The docshell would only not be active when the video was pip'd via auto toggle
--      browser.docShellIsActive = true;
 +    if (isAutoPip) {
 +      // Ownership comes from the trigger, never from focus/visibility timing.
 +      // A manual request from a background document must remain manual.
-       this.weakAutoPipBrowserToParent.set(browser, actorRef);
-     }
-+    if (!browser.docShellIsActive) {
-+      browser.docShellIsActive = true;
++      this.weakAutoPipBrowserToParent.set(browser, actorRef);
 +    }
- 
++    if (!browser.docShellIsActive) {
+       browser.docShellIsActive = true;
+-      this.weakAutoPipBrowserToParent.set(browser, actorRef);
+     }
+
      if (isApiRequest) {
-       this.setApiWindow(win);
-@@ -1089,6 +1127,11 @@ export var PictureInPicture = {
+@@ -1199,6 +1235,11 @@
        webVTTSubtitles: videoData.webVTTSubtitles,
      });
      await setupPromise;
 +    // A quick away/back can select the source before the player finishes loading.
 +    // TabSelect could not close it while the actor was still being created.
-+    if (isAutoPip && parentWin.gBrowser.selectedBrowser === browser) {
++    if (isAutoPip && !this.canAutoPipBrowser(browser)) {
 +      await this.closeSinglePipWindow({ reason: "Foregrounded", actorRef });
 +    }
    },
- 
+
    /**

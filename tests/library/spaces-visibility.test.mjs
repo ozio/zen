@@ -66,6 +66,12 @@ function setup(open = false) {
       windowUtils: { getBoundsWithoutFlushing: () => ({ width: 110 }) },
       getComputedStyle: () => ({ paddingLeft: "0px", paddingRight: "0px" }),
     },
+    ChromeUtils: {
+      defineESModuleGetters(lazy) {
+        lazy.isLibraryCopy = target => !!target?.hasAttribute?.("zen-library-copy");
+        lazy.LIBRARY_COPY_ATTRIBUTE = "zen-library-copy";
+      },
+    },
     document: {},
     customElements: { define() {} },
     MozLitElement: class {
@@ -174,4 +180,20 @@ test("hidden strip events do not schedule rebuilds, but visible tab changes do",
   s.attributes.add("open");
   changed(event);
   assert.equal(s.timers.size, 1);
+});
+
+
+test("detached Library copies never schedule real Space strip refreshes", () => {
+  const s = setup(true);
+  s.section.connectedCallback();
+  s.listeners.get("TabMove")({
+    type: "TabMove",
+    target: { hasAttribute: key => key === "zen-library-copy" },
+  });
+  assert.equal(s.timers.size, 0);
+  s.listeners.get("TabMove")({
+    type: "TabMove",
+    target: { hasAttribute: () => false, getAttribute: () => "space" },
+  });
+  assert.equal(s.timers.size, 1, "Real tab movement must still refresh the card");
 });

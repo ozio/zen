@@ -1,7 +1,7 @@
 diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/components/tabbrowser/Tabbrowser.sys.mjs
 --- a/browser/components/tabbrowser/Tabbrowser.sys.mjs
 +++ b/browser/components/tabbrowser/Tabbrowser.sys.mjs
-@@ -494,6 +494,7 @@
+@@ -535,6 +535,7 @@
     * @type {MozBrowser[]}
     */
    get splitViewBrowsers() {
@@ -9,7 +9,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      const browsers = [];
      if (this.#activeSplitView) {
        for (const tab of this.#activeSplitView.tabs) {
-@@ -592,13 +593,84 @@
+@@ -633,13 +634,84 @@
      return this.tabContainer.visibleTabs;
    }
 
@@ -96,7 +96,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
    }
 
    setSelectedTab(val, metricsContext = null) {
-@@ -611,6 +683,9 @@
+@@ -652,6 +724,9 @@
        this.document.documentElement.hasAttribute("window-modal-open") ||
        this.documentGlobal.gNavToolbox.collapsed
      ) {
@@ -106,7 +106,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
        return;
      }
      // Update the tab
-@@ -696,6 +771,20 @@
+@@ -737,6 +812,20 @@
        // We must set the browser's usercontextid so that the newly created remote
        // tab child has the correct usercontextid.
        userContextId = parseInt(tabArgument.getAttribute("usercontextid"), 10);
@@ -127,7 +127,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      }
 
      if (openWindowInfo) {
-@@ -796,6 +885,8 @@
+@@ -837,6 +926,8 @@
      this.tabpanels.appendChild(panel);
 
      let tab = this.tabs[0];
@@ -136,7 +136,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      tab.linkedPanel = uniqueId;
      this.#selectedTab = tab;
      this.#selectedBrowser = browser;
-@@ -807,6 +898,9 @@
+@@ -847,6 +938,9 @@
      if (userContextId) {
        tab.setAttribute("usercontextid", userContextId);
        lazy.ContextualIdentityService.setTabStyle(tab);
@@ -146,7 +146,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      }
      this.#updateUserContextUIIndicator();
 
-@@ -1247,18 +1341,24 @@
+@@ -1386,18 +1480,24 @@
     *   unknown context.
     */
    pinTab(aTab, { metricsContext = this.TabMetrics.UNKNOWN_CONTEXT } = {}) {
@@ -172,7 +172,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
 
      aTab.setAttribute("pinned", "true");
      this.#updateTabBarForPinnedTabs();
-@@ -1276,16 +1376,25 @@
+@@ -1415,16 +1515,25 @@
     *   unknown context.
     */
    unpinTab(aTab, { metricsContext = this.TabMetrics.UNKNOWN_CONTEXT } = {}) {
@@ -199,7 +199,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      });
 
      aTab.style.marginInlineStart = "";
-@@ -1508,6 +1617,9 @@
+@@ -1646,6 +1755,9 @@
 
      let LOCAL_PROTOCOLS = ["chrome:", "about:", "resource:", "data:"];
 
@@ -209,7 +209,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      if (
        aIconURL &&
        !LOCAL_PROTOCOLS.some(protocol => aIconURL.startsWith(protocol))
-@@ -1516,6 +1628,9 @@
+@@ -1654,6 +1766,9 @@
          `Attempt to set a remote URL ${aIconURL} as a tab icon without a loading principal.`
        );
        return;
@@ -219,7 +219,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      }
 
      let browser = this.getBrowserForTab(aTab);
-@@ -1845,7 +1960,6 @@
+@@ -1983,7 +2098,6 @@
 
      // Preview mode should not reset the owner
      if (!this.#previewMode && !oldTab.selected) {
@@ -227,7 +227,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      }
 
      let lastRelatedTab = this.#lastRelatedTabMap.get(oldTab);
-@@ -1936,6 +2050,7 @@
+@@ -2074,6 +2188,7 @@
      if (!this.#previewMode) {
        newTab.recordTimeFromUnloadToReload();
        newTab.updateLastAccessed();
@@ -235,7 +235,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
        oldTab.updateLastAccessed();
        // if this is the foreground window, update the last-seen timestamps.
        if (this.documentGlobal == lazy.BrowserWindowTracker.getTopWindow()) {
-@@ -2150,6 +2265,9 @@
+@@ -2290,6 +2405,9 @@
      }
 
      let activeEl = this.document.activeElement;
@@ -245,7 +245,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      // If focus is on the old tab, move it to the new tab.
      if (activeEl == oldTab) {
        newTab.focus();
-@@ -2188,7 +2306,7 @@
+@@ -2328,7 +2446,7 @@
      // Focus the location bar if it was previously focused for that tab.
      // In full screen mode, only bother making the location bar visible
      // if the tab is a blank one.
@@ -254,7 +254,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
        let selectURL = () => {
          if (this.#asyncTabSwitching) {
            // Set _awaitingSetURI flag to suppress popup notification
-@@ -2517,6 +2635,10 @@
+@@ -2657,6 +2775,10 @@
      return this.#setTabLabel(aTab, aLabel);
    }
 
@@ -265,13 +265,13 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
    /**
     * Sets a tab's label, shortened and clamped for display.
     *
-@@ -2537,7 +2659,12 @@
+@@ -2677,7 +2799,12 @@
     * @returns {boolean}
     *   Whether the label changed.
     */
 -  #setTabLabel(aTab, aLabel, { beforeTabOpen, isContentTitle, isURL } = {}) {
 +  #setTabLabel(aTab, aLabel, { beforeTabOpen, isContentTitle, isURL, _zenChangeLabelFlag } = {}) {
-+    if (!aTab._zenContentsVisible && !aTab._zenChangeLabelFlag && !aTab._labelIsInitialTitle && !this.documentGlobal.gZenWorkspaces.privateWindowOrDisabled && !_zenChangeLabelFlag) {
++    if (!aTab._zenContentsVisible && !aTab._zenChangeLabelFlag && !Tabbrowser.#tabsWithInitialTitle.has(aTab) && !this.documentGlobal.gZenWorkspaces.privateWindowOrDisabled && !_zenChangeLabelFlag) {
 +      return false;
 +    }
 +    aLabel = (typeof aTab.zenStaticLabel === "string" && aTab.zenStaticLabel) ? aTab.zenStaticLabel : aLabel;
@@ -279,16 +279,16 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      if (!aLabel || (isURL && /^about:reader\?url=/.test(aLabel))) {
        return false;
      }
-@@ -2696,7 +2823,7 @@
+@@ -2836,7 +2963,7 @@
        newIndex = this.selectedTab.index + 1;
      }
 
 -    if (replace) {
 +    if (replace && !((targetTab || this.selectedTab)?.hasAttribute('zen-empty-tab'))) {
-       if (this.isTabGroupLabel(targetTab)) {
+       if (Tabbrowser.isTabGroupLabel(targetTab)) {
          throw new Error(
            "Replacing a tab group label with a tab is not supported"
-@@ -3022,6 +3149,7 @@
+@@ -3162,6 +3289,7 @@
      uriIsAboutBlank,
      userContextId,
      skipLoad,
@@ -296,7 +296,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
    } = {}) {
      let b = this.document.createXULElement("browser");
      // Use the JSM global to create the permanentKey, so that if the
-@@ -3096,10 +3224,7 @@
+@@ -3236,10 +3364,7 @@
        b.setAttribute("name", name);
      }
 
@@ -308,16 +308,16 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
        b.setAttribute("transparent", "true");
      }
 
-@@ -3263,7 +3388,7 @@
+@@ -3404,7 +3529,7 @@
 
      let panel = this.getPanel(browser);
-     let uniqueId = this.#generateUniquePanelID();
+     let uniqueId = Tabbrowser.#generateUniquePanelID();
 -    panel.id = uniqueId;
 +    if (!panel.id?.startsWith("zen-")) panel.id = uniqueId;
      aTab.linkedPanel = uniqueId;
 
      // Inject the <browser> into the DOM if necessary.
-@@ -3322,8 +3447,8 @@
+@@ -3463,8 +3588,8 @@
      // If we transitioned from one browser to two browsers, we need to set
      // hasSiblings=false on both the existing browser and the new browser.
      if (this.tabs.length == 2) {
@@ -328,7 +328,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      } else {
        aTab.linkedBrowser.browsingContext.hasSiblings = this.tabs.length > 1;
      }
-@@ -3513,7 +3638,6 @@
+@@ -3655,7 +3780,6 @@
              {
                tabIndex: tab.index + 1,
                userContextId: tab.userContextId,
@@ -336,7 +336,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
                focusUrlBar: true,
              }
            );
-@@ -3723,6 +3847,10 @@
+@@ -3865,6 +3989,10 @@
        schemelessInput,
        hasValidUserGestureActivation = false,
        textDirectiveUserActivation = false,
@@ -347,7 +347,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      }
    ) {
      // All callers of addTab need to pass a valid triggeringPrincipal.
-@@ -3732,6 +3860,23 @@
+@@ -3874,6 +4002,23 @@
        );
      }
 
@@ -371,7 +371,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      if (!UserInteraction.running("browser.tabs.opening", this.documentGlobal)) {
        UserInteraction.start(
          "browser.tabs.opening",
-@@ -3740,12 +3885,14 @@
+@@ -3882,12 +4027,14 @@
        );
      }
 
@@ -386,7 +386,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      }
 
      // Find the tab that opened this one, if any. This is used for
-@@ -3799,6 +3946,22 @@
+@@ -3941,6 +4088,22 @@
          noInitialLabel,
          skipBackgroundNotify,
        });
@@ -409,7 +409,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
        if (insertTab) {
          // Insert the tab into the tab container in the correct position.
          this.#insertTabAtIndex(t, {
-@@ -3807,6 +3970,7 @@
+@@ -3949,6 +4112,7 @@
            ownerTab,
            openerTab,
            pinned,
@@ -417,7 +417,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
            bulkOrderedOpen,
            tabGroup: tabGroup ?? openerTab?.group,
          });
-@@ -3825,6 +3989,7 @@
+@@ -3967,6 +4131,7 @@
          openWindowInfo,
          skipLoad,
          triggeringRemoteType,
@@ -425,7 +425,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
        }));
 
        if (focusUrlBar) {
-@@ -3949,6 +4114,12 @@
+@@ -4091,6 +4256,12 @@
        }
      }
 
@@ -438,7 +438,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      // Additionally send pinned tab events
      if (pinned) {
        this.#notifyPinnedStatus(t);
-@@ -3959,6 +4130,15 @@
+@@ -4101,6 +4272,15 @@
      if (!inBackground) {
        this.selectedTab = t;
      }
@@ -454,26 +454,26 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      return t;
    }
 
-@@ -4180,6 +4360,7 @@
+@@ -4322,6 +4502,7 @@
        insertBefore = null,
-       isAdoptingGroup = false,
+       adopting = false,
        metricsContext = this.TabMetrics.UNKNOWN_CONTEXT,
 +      forSplitView = false,
      } = {}
    ) {
      if (
-@@ -4190,7 +4371,6 @@
-           !this.isSplitViewWrapper(tabOrSplitView)
+@@ -4332,7 +4513,6 @@
+           !Tabbrowser.isSplitViewWrapper(tabOrSplitView)
        )
      ) {
 -      throw new Error("Cannot create tab group with zero tabs or split views");
      }
 
      if (!color) {
-@@ -4205,7 +4385,15 @@
+@@ -4347,7 +4527,15 @@
        id = `${Date.now()}-${Math.round(Math.random() * 100)}`;
      }
-     let group = this.#createTabGroup(id, color, false, label, isAdoptingGroup);
+     let group = this.#createTabGroup(id, color, false, label, adopting);
 -    this.tabContainer.insertBefore(group, insertBefore?.group ?? insertBefore);
 +    if (forSplitView) {
 +      group.setAttribute('split-view-group', true);
@@ -487,7 +487,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      group.addTabs(tabsAndSplitViews, metricsContext);
 
      // Bail out if the group is empty at this point. This can happen if all
-@@ -4314,7 +4502,7 @@
+@@ -4456,7 +4644,7 @@
      }
 
      this.#handleTabMove(tab, () =>
@@ -496,7 +496,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      );
    }
 
-@@ -4339,7 +4527,7 @@
+@@ -4481,7 +4669,7 @@
     * @param {boolean} [options.selectTab]
     * @returns {MozTabbrowserTabGroup}
     */
@@ -505,7 +505,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      if (group.ownerDocument == this.document) {
        return group;
      }
-@@ -4376,6 +4564,7 @@
+@@ -4518,6 +4706,7 @@
          splitview = this.adoptSplitView(element, {
            elementIndex,
            tabIndex,
@@ -513,7 +513,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
          });
          newTabs.push(splitview);
          tabIndex = splitview.tabs[0].index + splitview.tabs.length;
-@@ -4384,6 +4573,7 @@
+@@ -4526,6 +4715,7 @@
            elementIndex,
            tabIndex,
            selectTab: element === oldSelectedTab,
@@ -521,15 +521,15 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
          });
          newTabs.push(adoptedTab);
          // Put next tab after current one.
-@@ -4398,6 +4588,7 @@
+@@ -4540,6 +4730,7 @@
        color: group.color,
        insertBefore: newTabs[0],
-       isAdoptingGroup: true,
+       adopting: true,
 +      forSplitView: group.hasAttribute('split-view-group'),
      });
    }
 
-@@ -4409,7 +4600,7 @@
+@@ -4551,7 +4742,7 @@
     * @param {boolean} [options.selectTab]
     * @returns {MozTabSplitViewWrapper}
     */
@@ -538,15 +538,15 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      if (container.ownerDocument == this.document) {
        return container;
      }
-@@ -4430,6 +4621,7 @@
+@@ -4572,6 +4763,7 @@
          selectTab: tab === oldSelectedTab,
          tabIndex,
          elementIndex,
 +        closeWindowWithLastTab,
        });
-       adoptedTab.addedByAdoption = true;
+       Tabbrowser.#tabsJoiningAdoptedSplitView.add(adoptedTab);
        newTabs.push(adoptedTab);
-@@ -4658,6 +4850,7 @@
+@@ -4797,6 +4989,7 @@
        openWindowInfo,
        skipLoad,
        triggeringRemoteType,
@@ -554,7 +554,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      }
    ) {
      // If we don't have a preferred remote type (or it is `NOT_REMOTE`), and
-@@ -4721,6 +4914,7 @@
+@@ -4860,6 +5053,7 @@
          openWindowInfo,
          name,
          skipLoad,
@@ -562,7 +562,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
        });
      }
 
-@@ -4950,6 +5144,16 @@
+@@ -5088,6 +5282,16 @@
    ) {
      let tabs = [];
      let tabsFragment = this.document.createDocumentFragment();
@@ -579,7 +579,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      let tabToSelect = null;
      let hiddenTabs = new Map();
      /** @type {Map<TabGroupId, TabGroupWorkingData>} */
-@@ -5004,8 +5208,9 @@
+@@ -5142,8 +5346,9 @@
        }
 
        // Add a new tab if needed.
@@ -591,7 +591,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
 
          let url = "about:blank";
          if (tabData.entries?.length) {
-@@ -5038,8 +5243,10 @@
+@@ -5176,8 +5381,10 @@
            insertTab: false,
            skipLoad: true,
            preferredRemoteType,
@@ -603,7 +603,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
          if (select) {
            tabToSelect = tab;
          }
-@@ -5061,7 +5268,8 @@
+@@ -5199,7 +5406,8 @@
          this.pinTab(tab);
          // Then ensure all the tab open/pinning information is sent.
          this.#fireTabOpen(tab, {});
@@ -613,7 +613,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
          let { groupId } = tabData;
          const tabGroup = tabGroupWorkingData.get(groupId);
          // if a tab refers to a tab group we don't know, skip any group
-@@ -5081,9 +5289,19 @@
+@@ -5219,9 +5427,19 @@
                tabGroup.stateData.id,
                tabGroup.stateData.color,
                tabGroup.stateData.collapsed,
@@ -635,7 +635,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
            }
          }
        } else {
-@@ -5093,14 +5311,14 @@
+@@ -5231,14 +5449,14 @@
          }
 
          if (!splitView) {
@@ -652,7 +652,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
          }
 
          if (tabWasReused) {
-@@ -5112,7 +5330,17 @@
+@@ -5250,7 +5468,17 @@
      }
 
      // inject the top-level tab and tab group DOM nodes
@@ -671,7 +671,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
 
      // inject tab DOM nodes into the now-connected tab group and split view DOM nodes
      for (const tabGroup of tabGroupWorkingData.values()) {
-@@ -5141,9 +5369,17 @@
+@@ -5279,9 +5507,17 @@
      // to remove the old selected tab.
      if (tabToSelect) {
        let leftoverTab = this.selectedTab;
@@ -690,7 +690,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
 
      if (tabs.length > 1 || !tabs[0].selected) {
        this.#updateTabsAfterInsert();
-@@ -5374,11 +5610,17 @@
+@@ -5515,11 +5751,17 @@
      if (ownerTab) {
        tab.owner = ownerTab;
      }
@@ -709,7 +709,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
        let insertRelatedAfterCurrent = Services.prefs.getBoolPref(
          "browser.tabs.insertRelatedAfterCurrent"
        );
-@@ -5393,7 +5635,7 @@
+@@ -5534,7 +5776,7 @@
            (insertRelatedAfterCurrent && lastRelatedTab) ||
            openerTab ||
            this.selectedTab;
@@ -718,7 +718,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
            tabGroup = previousTab.group;
          }
          if (
-@@ -5409,7 +5651,7 @@
+@@ -5550,7 +5792,7 @@
                previousTab.splitview
              ) + 1;
          } else if (previousTab.visible) {
@@ -727,7 +727,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
          } else if (previousTab == this.documentGlobal.FirefoxViewHandler.tab) {
            elementIndex = 0;
          }
-@@ -5437,15 +5679,15 @@
+@@ -5578,15 +5820,15 @@
      }
      // Ensure index is within bounds.
      if (tab.pinned) {
@@ -747,16 +747,16 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
        );
 
      if (pinned && !itemAfter?.pinned) {
-@@ -5465,7 +5707,7 @@
+@@ -5606,7 +5848,7 @@
 
      this.tabContainer._invalidateCachedTabs();
 
 -    if (tabGroup) {
 +    if (tabGroup && !tabGroup.hasAttribute("split-view-group")) {
        if (
-         (this.isTab(itemAfter) && itemAfter.group == tabGroup) ||
-         this.isSplitViewWrapper(itemAfter)
-@@ -5496,7 +5738,11 @@
+         (Tabbrowser.isTab(itemAfter) && itemAfter.group == tabGroup) ||
+         Tabbrowser.isSplitViewWrapper(itemAfter)
+@@ -5637,7 +5879,11 @@
        const tabContainer = pinned
          ? this.tabContainer.pinnedTabsContainer
          : this.tabContainer;
@@ -768,7 +768,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      }
 
      if (tab.group?.collapsed) {
-@@ -5511,6 +5757,7 @@
+@@ -5652,6 +5898,7 @@
      if (pinned) {
        this.#updateTabBarForPinnedTabs();
      }
@@ -776,7 +776,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
 
      this.documentGlobal.TabBarVisibility.update();
    }
-@@ -6124,6 +6371,7 @@
+@@ -6269,6 +6516,7 @@
        metricsContext,
      } = {}
    ) {
@@ -784,7 +784,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      // When 'closeWindowWithLastTab' pref is enabled, closing all tabs
      // can be considered equivalent to closing the window.
      if (
-@@ -6239,6 +6487,7 @@
+@@ -6384,6 +6632,7 @@
            closedTabCount -= 1;
          }
        }
@@ -792,7 +792,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
 
        if (closedTabCount > 0) {
          this.recordTabMetrics(
-@@ -6346,6 +6595,14 @@
+@@ -6504,6 +6753,14 @@
        return;
      }
 
@@ -807,7 +807,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      let isVisibleTab = aTab.visible;
      // We have to sample the tab width now, since #beginRemoveTab might
      // end up modifying the DOM in such a way that aTab gets a new
-@@ -6354,6 +6611,9 @@
+@@ -6512,6 +6769,9 @@
      let tabWidth =
        this.documentGlobal.windowUtils.getBoundsWithoutFlushing(aTab).width;
      let isLastTab = this.#isLastTabInWindow(aTab);
@@ -817,15 +817,16 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      if (
        isLastTab &&
        Services.prefs.getBoolPref("browser.mini-window.enabled", false) &&
-@@ -6373,13 +6633,14 @@
+@@ -6532,6 +6792,7 @@
          metricsContext,
        })
      ) {
 +      delete this.documentGlobal.gZenWorkspaces._isClosingWindow;
-       Glean.browserTabclose.timeAnim.cancel(aTab._closeTimeAnimTimerId);
-       aTab._closeTimeAnimTimerId = null;
-       Glean.browserTabclose.timeNoAnim.cancel(aTab._closeTimeNoAnimTimerId);
-       aTab._closeTimeNoAnimTimerId = null;
+       Glean.browserTabclose.timeAnim.cancel(
+         Tabbrowser.#closeTimeAnimTimerIds.get(aTab)
+       );
+@@ -6542,7 +6803,7 @@
+       Tabbrowser.#closeTimeNoAnimTimerIds.delete(aTab);
        return;
      }
 -
@@ -833,10 +834,10 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      let lockTabSizing =
        !this.tabContainer.verticalMode &&
        !aTab.pinned &&
-@@ -6412,7 +6673,13 @@
-       // We're not animating, so we can cancel the animation stopwatch.
-       Glean.browserTabclose.timeAnim.cancel(aTab._closeTimeAnimTimerId);
-       aTab._closeTimeAnimTimerId = null;
+@@ -6577,7 +6838,13 @@
+         Tabbrowser.#closeTimeAnimTimerIds.get(aTab)
+       );
+       Tabbrowser.#closeTimeAnimTimerIds.delete(aTab);
 -      this._endRemoveTab(aTab);
 +      if (animate && !this.documentGlobal.gReduceMotion && !(this.documentGlobal.gZenUIManager.testingEnabled && !this.documentGlobal.gZenUIManager.profilingEnabled)) {
 +        this.documentGlobal.gZenVerticalTabsManager.animateItemClose(aTab, (animate && !this.documentGlobal.gReduceMotion)).then(() => {
@@ -848,7 +849,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
        return;
      }
 
-@@ -6452,7 +6719,9 @@
+@@ -6619,7 +6886,9 @@
    get #shouldCloseWindowWithLastTab() {
      return (
        !this.documentGlobal.toolbar.visible ||
@@ -859,7 +860,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      );
    }
 
-@@ -6468,7 +6737,7 @@
+@@ -6635,7 +6904,7 @@
     */
    #isLastTabInWindow(tab) {
      for (const otherTab of this.tabs) {
@@ -868,15 +869,15 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
          return false;
        }
      }
-@@ -6610,6 +6879,7 @@
+@@ -6780,6 +7049,7 @@
 
        newTab = true;
      }
 +    this.documentGlobal.gZenWorkspaces._removedByStartupPage = false;
-     aTab._endRemoveArgs = [closeWindow, newTab];
+     Tabbrowser.#endRemoveArgs.set(aTab, [closeWindow, newTab]);
 
      // swapBrowsersAndCloseOther will take care of closing the window without animation.
-@@ -6664,13 +6934,7 @@
+@@ -6828,13 +7098,7 @@
      }
 
      if (newTab) {
@@ -891,7 +892,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      } else {
        this.documentGlobal.TabBarVisibility.update();
      }
-@@ -6823,6 +7087,7 @@
+@@ -6987,6 +7251,7 @@
        this.tabs[i]._index = i;
      }
 
@@ -899,7 +900,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      if (!this.#windowIsClosing) {
        // update tab close buttons state
        this.tabContainer._updateCloseButtons();
-@@ -7013,6 +7278,7 @@
+@@ -7177,6 +7442,7 @@
        memory_after: await getTotalMemoryUsage(),
        time_to_unload_in_ms: timeElapsed,
      });
@@ -907,7 +908,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
    }
 
    /**
-@@ -7059,11 +7325,12 @@
+@@ -7223,12 +7489,13 @@
      }
 
      let excludeTabs = new Set(aExcludeTabs);
@@ -915,13 +916,14 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
 
      // If this tab has a successor, it should be selectable, since
      // hiding or closing a tab removes that tab as a successor.
-     if (aTab.successor && !excludeTabs.has(aTab.successor)) {
--      return aTab.successor;
-+      return this.documentGlobal.gZenWorkspaces.findTabToBlur(aTab.successor);
+     let successor = this.getSuccessor(aTab);
+     if (successor && !excludeTabs.has(successor)) {
+-      return successor;
++      return this.documentGlobal.gZenWorkspaces.findTabToBlur(successor);
      }
 
      if (
-@@ -7071,13 +7338,13 @@
+@@ -7236,13 +7503,13 @@
        !excludeTabs.has(aTab.owner) &&
        Services.prefs.getBoolPref("browser.tabs.selectOwnerOnClose")
      ) {
@@ -937,7 +939,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      );
 
      // Filter out tabs the user explicitly unloaded if there are other
-@@ -7102,6 +7369,13 @@
+@@ -7267,6 +7534,13 @@
        }
      }
 
@@ -951,7 +953,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      let tab = this.tabContainer.findNextTab(aTab, {
        direction: 1,
        filter: _tab => remainingTabs.includes(_tab),
-@@ -7115,7 +7389,7 @@
+@@ -7280,7 +7554,7 @@
      }
 
      if (tab) {
@@ -960,7 +962,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      }
 
      // If no qualifying visible tab was found, see if there is a tab in
-@@ -7136,7 +7410,7 @@
+@@ -7301,7 +7575,7 @@
        });
      }
 
@@ -969,7 +971,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
    }
 
    #blurTab(aTab) {
-@@ -7153,7 +7427,7 @@
+@@ -7318,7 +7592,7 @@
     * @returns {boolean}
     *   False if swapping isn't permitted, true otherwise.
     */
@@ -978,7 +980,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      // Do not allow transfering a private tab to a non-private window
      // and vice versa.
      if (
-@@ -7212,9 +7486,10 @@
+@@ -7377,9 +7651,10 @@
      // fire the beforeunload event in the process.  Close the other
      // window if this was its last tab.
      if (
@@ -990,16 +992,16 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
        })
      ) {
        return false;
-@@ -7223,7 +7498,7 @@
+@@ -7388,7 +7663,7 @@
      // If this is the last tab of the window, hide the window
      // immediately without animation before the docshell swap, to avoid
      // about:blank being painted.
--    let [closeWindow] = aOtherTab._endRemoveArgs;
-+    let [closeWindow] = !zenCloseOther ? [false] : aOtherTab._endRemoveArgs;
+-    let [closeWindow] = Tabbrowser.#endRemoveArgs.get(aOtherTab);
++    let [closeWindow] = !zenCloseOther ? [false] : Tabbrowser.#endRemoveArgs.get(aOtherTab);
      if (closeWindow) {
        let win = aOtherTab.documentGlobal;
        win.windowUtils.suppressAnimation(true);
-@@ -7359,10 +7634,12 @@
+@@ -7527,10 +7802,12 @@
      }
 
      // Finish tearing down the tab that's going away.
@@ -1012,7 +1014,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      }
 
      this.setTabTitle(aOurTab);
-@@ -7612,10 +7889,10 @@
+@@ -7770,10 +8047,10 @@
      }
    }
 
@@ -1025,7 +1027,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
        aTab.selected ||
        aTab.closing ||
        // Tabs that are sharing the screen, microphone or camera cannot be hidden.
-@@ -7706,7 +7983,8 @@
+@@ -7864,7 +8141,8 @@
     * @param {boolean} [options.replaceLastTab=false]
     *   When true, opens a newtab to prevent the window from closing.
     */
@@ -1035,7 +1037,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      if (this.tabs.length == 1) {
        if (!replaceLastTab) {
          return null;
-@@ -7727,7 +8005,7 @@
+@@ -7885,7 +8163,7 @@
      // tell a new window to take the "dropped" tab
      let args = Cc["@mozilla.org/array;1"].createInstance(Ci.nsIMutableArray);
      args.appendElement(/** @type {nsISupports} */ (aTab.splitview ?? aTab));
@@ -1044,7 +1046,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
        private: lazy.PrivateBrowsingUtils.isWindowPrivate(this.documentGlobal),
        features: Object.entries(features)
          .map(([key, value]) => `${key}=${value}`)
-@@ -7735,6 +8013,8 @@
+@@ -7893,6 +8171,8 @@
        openerWindow: this.documentGlobal,
        args,
      });
@@ -1053,27 +1055,50 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
    }
 
    /**
-@@ -7868,7 +8148,7 @@
+@@ -8026,7 +8306,7 @@
     * @returns {element is MozTabbrowserTabGroup}
     */
-   isTabGroup(element) {
+   static isTabGroup(element) {
 -    return !!(element?.tagName == "tab-group");
 +    return !!(element?.tagName == "tab-group" || element?.tagName == "zen-folder");
    }
 
    /**
-@@ -7942,8 +8222,8 @@
+@@ -8047,6 +8327,22 @@
+    */
+   static isSplitViewWrapper(element) {
+     return !!(element?.tagName == "tab-split-view-wrapper");
++  }
++
++  isTab(element) {
++    return Tabbrowser.isTab(element);
++  }
++
++  isTabGroup(element) {
++    return Tabbrowser.isTabGroup(element);
++  }
++
++  isTabGroupLabel(element) {
++    return Tabbrowser.isTabGroupLabel(element);
++  }
++
++  isSplitViewWrapper(element) {
++    return Tabbrowser.isSplitViewWrapper(element);
+   }
+
+   #updateTabsAfterInsert() {
+@@ -8100,8 +8396,8 @@
      }
 
      // Don't allow mixing pinned and unpinned tabs.
--    if (this.isTab(element) && element.pinned) {
+-    if (Tabbrowser.isTab(element) && element.pinned) {
 -      tabIndex = Math.min(tabIndex, this.pinnedTabCount - 1);
 +    if (element.pinned) {
 +      tabIndex = element.hasAttribute('zen-essential') ? Math.min(tabIndex, this._numZenEssentials - 1) : Math.min(Math.max(tabIndex, this._numZenEssentials), this.pinnedTabCount - 1);
      } else {
        tabIndex = Math.max(tabIndex, this.pinnedTabCount);
      }
-@@ -7989,8 +8269,8 @@
+@@ -8147,8 +8443,8 @@
      this.#handleTabMove(
        element,
        () => {
@@ -1084,7 +1109,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
            neighbor = neighbor.group;
          }
          if (neighbor?.splitview) {
-@@ -8001,6 +8281,12 @@
+@@ -8159,6 +8455,12 @@
              return;
            }
          }
@@ -1097,9 +1122,9 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
 
          if (movingForwards && neighbor) {
            neighbor.after(element);
-@@ -8074,23 +8360,31 @@
+@@ -8235,23 +8537,31 @@
    ) {
-     if (this.isTabGroupLabel(targetElement)) {
+     if (Tabbrowser.isTabGroupLabel(targetElement)) {
        targetElement = targetElement.group;
 -      if (!moveBefore && !targetElement.collapsed) {
 +      if (!moveBefore && !targetElement.collapsed && !targetElement.hasAttribute("split-view-group")) {
@@ -1108,8 +1133,8 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
          moveBefore = true;
        }
      }
--    if (this.isTabGroupLabel(element)) {
-+    if (this.isTabGroupLabel(element) || element.group?.hasAttribute("split-view-group")) {
+-    if (Tabbrowser.isTabGroupLabel(element)) {
++    if (Tabbrowser.isTabGroupLabel(element) || element.group?.hasAttribute("split-view-group")) {
        element = element.group;
 -      if (targetElement?.group) {
 -        targetElement = targetElement.group;
@@ -1135,7 +1160,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      } else if (!element.pinned && targetElement && targetElement.pinned) {
        // If the caller asks to move an unpinned element next to a pinned
        // tab, move the unpinned element to be the first unpinned element
-@@ -8103,11 +8397,34 @@
+@@ -8264,11 +8574,34 @@
        //    move the tab group right before the first unpinned tab.
        // 4. Moving a tab group and the first unpinned tab is grouped:
        //    move the tab group right before the first unpinned tab's tab group.
@@ -1171,7 +1196,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      }
 
      // We want to include the splitview wrapper if it's the targetElement, but
-@@ -8117,6 +8434,7 @@
+@@ -8278,6 +8611,7 @@
      }
 
      let getContainer = () =>
@@ -1179,7 +1204,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
        element.pinned
          ? this.tabContainer.pinnedTabsContainer
          : this.tabContainer;
-@@ -8125,11 +8443,15 @@
+@@ -8286,11 +8620,15 @@
        element,
        () => {
          if (moveBefore) {
@@ -1196,12 +1221,12 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
          }
        },
        { metricsContext }
-@@ -8205,11 +8527,15 @@
+@@ -8366,11 +8704,15 @@
     *   The context for the operation for telemetry purposes.
     */
    moveTabToExistingGroup(aTab, aGroup, { metricsContext } = {}) {
--    if (!this.isTab(aTab)) {
-+    if (!this.isTab(aTab) && !aTab.hasAttribute('split-view-group')) {
+-    if (!Tabbrowser.isTab(aTab)) {
++    if (!Tabbrowser.isTab(aTab) && !aTab.hasAttribute('split-view-group')) {
        throw new Error("Can only move a tab into a tab group");
      }
 -    if (aTab.pinned) {
@@ -1215,7 +1240,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      }
      if (aTab.group && aTab.group.id === aGroup.id) {
        return;
-@@ -8288,6 +8614,7 @@
+@@ -8449,6 +8791,7 @@
 
      let state = {
        tabIndex: tab.index,
@@ -1223,7 +1248,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      };
      if (tab.visible) {
        state.elementIndex = tab.elementIndex;
-@@ -8325,7 +8652,7 @@
+@@ -8486,7 +8829,7 @@
      let changedSplitView =
        previousTabState.splitViewId != currentTabState.splitViewId;
 
@@ -1232,18 +1257,18 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
        tab.dispatchEvent(
          new this.documentGlobal.CustomEvent("TabMove", {
            bubbles: true,
-@@ -8382,6 +8709,10 @@
-     let previousTabStates = tabs.map(tab => this.#getTabMoveState(tab));
+@@ -8553,6 +8896,10 @@
 
      moveActionCallback();
-+
+
 +    this.documentGlobal.gZenWorkspaces.makeSureEmptyTabIsFirst();
 +    this.documentGlobal.gZenViewSplitter._maybeRemoveFakeBrowser(false);
 +    this.documentGlobal.gZenViewSplitter._canDrop = false;
-
++
      // Clear tabs cache after moving nodes because the order of tabs may have
      // changed.
-@@ -8442,7 +8773,25 @@
+     this.tabContainer._invalidateCachedTabs();
+@@ -8612,7 +8959,25 @@
     * @returns {object}
     *    The new tab in the current window, null if the tab couldn't be adopted.
     */
@@ -1270,7 +1295,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      // Swap the dropped tab with a new one we create and then close
      // it in the other window (making it seem to have moved between
      // windows). We also ensure that the tab we create to swap into has
-@@ -8485,14 +8834,20 @@
+@@ -8655,14 +9020,20 @@
      }
      params.skipLoad = true;
      let newTab = this.addWebTab("about:blank", params);
@@ -1292,7 +1317,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
 
      if (selectTab) {
        this.selectedTab = newTab;
-@@ -9306,7 +9661,7 @@
+@@ -9476,7 +9847,7 @@
        // preventDefault(). It will still raise the window if appropriate.
        return;
      }
@@ -1301,7 +1326,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      this.documentGlobal.focus();
      aEvent.preventDefault();
    }
-@@ -9323,7 +9678,6 @@
+@@ -9493,7 +9864,6 @@
 
    on_TabGroupCollapse(aEvent) {
      aEvent.target.tabs.forEach(tab => {
@@ -1309,17 +1334,17 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      });
    }
 
-@@ -9671,7 +10025,9 @@
+@@ -9842,7 +10212,9 @@
 
-       let filter = this.#tabFilters.get(tab);
+       let filter = Tabbrowser.#tabFilters.get(tab);
        if (filter) {
 +        try {
          browser.webProgress.removeProgressListener(filter);
 +        } catch {}
 
-         let listener = this.#tabListeners.get(tab);
+         let listener = Tabbrowser.#tabListeners.get(tab);
          if (listener) {
-@@ -10464,6 +10820,7 @@
+@@ -10636,6 +11008,7 @@
            aWebProgress.isTopLevel
          ) {
            this._tab.setAttribute("busy", "true");
@@ -1327,7 +1352,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
            this.#tabbrowser._tabAttrModified(this._tab, ["busy"]);
            this._tab._notselectedsinceload = !this._tab.selected;
          }
-@@ -10544,6 +10901,7 @@
+@@ -10716,6 +11089,7 @@
        // known defaults. Note we use the original URL since about:newtab
        // redirects to a prerendered page.
        const shouldRemoveFavicon =
@@ -1335,7 +1360,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
          !this._browser.mIconURL &&
          !ignoreBlank &&
          !(originalLocation.spec in FAVICON_DEFAULTS);
-@@ -10720,13 +11078,6 @@
+@@ -10893,13 +11267,6 @@
            this._browser.originalURI = aRequest.originalURI;
          }
 

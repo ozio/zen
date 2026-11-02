@@ -1,18 +1,17 @@
 diff --git a/toolkit/components/pictureinpicture/content/player.js b/toolkit/components/pictureinpicture/content/player.js
-index 978c6be7..66387770 100644
 --- a/toolkit/components/pictureinpicture/content/player.js
 +++ b/toolkit/components/pictureinpicture/content/player.js
-@@ -14,6 +14,9 @@ const { DeferredTask } = ChromeUtils.importESModule(
+@@ -13,6 +13,9 @@
+ );
  const { AppConstants } = ChromeUtils.importESModule(
    "resource://gre/modules/AppConstants.sys.mjs"
- );
++);
 +const { ZenPiPTrackpad } = ChromeUtils.importESModule(
 +  "resource://gre/modules/ZenPiPTrackpad.sys.mjs"
-+);
+ );
 
  const AUDIO_TOGGLE_ENABLED_PREF =
-   "media.videocontrols.picture-in-picture.audio-toggle.enabled";
-@@ -396,6 +399,15 @@ let Player = {
+@@ -397,6 +400,15 @@
 
      this.computeAndSetMinimumSize(window.outerWidth, window.outerHeight);
 
@@ -28,7 +27,7 @@ index 978c6be7..66387770 100644
      // alwaysontop windows are not focused by default, so we have to do it
      // ourselves. We use requestAnimationFrame since we have to wait until the
      // window is visible before it can focus.
-@@ -428,6 +440,7 @@ let Player = {
+@@ -428,6 +440,7 @@
    },
 
    uninit() {
@@ -36,8 +35,8 @@ index 978c6be7..66387770 100644
      this.resizeDebouncer.disarm();
      PictureInPicture.unload(window, this.actor);
    },
-@@ -967,6 +980,11 @@ let Player = {
-         document.getElementById("large").click();
+@@ -975,6 +988,11 @@
+         });
          break;
        }
 +
@@ -48,7 +47,7 @@ index 978c6be7..66387770 100644
      }
      // If the click came from a element that is not inside the subtitles settings panel
      // then we want to hide the panel
-@@ -1036,8 +1054,9 @@ let Player = {
+@@ -1044,8 +1062,9 @@
    },
 
    fullscreenModeToggle() {
@@ -59,7 +58,7 @@ index 978c6be7..66387770 100644
      } else {
        this.deferredResize = {
          left: window.screenX,
-@@ -1045,7 +1064,7 @@ let Player = {
+@@ -1053,7 +1072,7 @@
          width: window.outerWidth,
          height: window.outerHeight,
        };
@@ -68,7 +67,7 @@ index 978c6be7..66387770 100644
      }
    },
 
-@@ -1200,6 +1219,7 @@ let Player = {
+@@ -1204,6 +1223,7 @@
     * Moves the PiP window to the top right.
     */
    moveToTopRight() {
@@ -76,7 +75,7 @@ index 978c6be7..66387770 100644
      window.moveTo(
        window.screen.availLeft + window.screen.availWidth - window.innerWidth,
        window.screen.availTop
-@@ -1210,6 +1230,7 @@ let Player = {
+@@ -1214,6 +1234,7 @@
     * Moves the PiP window to the top left.
     */
    moveToTopLeft() {
@@ -84,7 +83,7 @@ index 978c6be7..66387770 100644
      window.moveTo(window.screen.availLeft, window.screen.availTop);
    },
 
-@@ -1217,6 +1238,7 @@ let Player = {
+@@ -1221,6 +1242,7 @@
     * Moves the PiP window to the bottom right.
     */
    moveToBottomRight() {
@@ -92,7 +91,7 @@ index 978c6be7..66387770 100644
      window.moveTo(
        window.screen.availLeft + window.screen.availWidth - window.innerWidth,
        window.screen.availTop + window.screen.availHeight - window.innerHeight
-@@ -1227,6 +1249,7 @@ let Player = {
+@@ -1231,6 +1253,7 @@
     * Moves the PiP window to the bottom left.
     */
    moveToBottomLeft() {

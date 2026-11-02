@@ -44,7 +44,7 @@ const child = patched("toolkit/actors/PictureInPictureChild.sys.mjs");
 const parent = patched(
   "toolkit/components/pictureinpicture/PictureInPicture.sys.mjs",
 );
-function load(source, output) {
+function load(source, output, prefs = {}) {
   const context = vm.createContext({
     JSWindowActorChild: class {},
     JSWindowActorParent: class {},
@@ -55,7 +55,7 @@ function load(source, output) {
     XPCOMUtils: {
       defineLazyServiceGetters() {},
       defineLazyPreferenceGetter: (obj, key, pref, value) => {
-        obj[key] = value;
+        obj[key] = key in prefs ? prefs[key] : value;
       },
     },
     Glean: {
@@ -130,11 +130,14 @@ test("an eligible focused video wins over another playing video", () => {
   const focused = video();
   assert.equal(launch([video(), focused], focused)[0].request.video, focused);
 });
-function harness() {
-  const pip = load(parent, "PictureInPicture");
+function harness(prefs = {}) {
+  const pip = load(parent, "PictureInPicture", prefs);
   const tab = { setAttribute() {}, addEventListener() {} };
   const browser = { docShellIsActive: false, audioMuted: false };
   browser.documentGlobal = {
+    windowState: 1,
+    STATE_MINIMIZED: 2,
+    isFullyOccluded: false,
     gBrowser: { selectedBrowser: {}, getTabForBrowser: () => tab },
   };
   const wgp = { browsingContext: { top: { embedderElement: browser } } };
@@ -227,5 +230,61 @@ test("explicit ownership survives background manual requests and quick automatic
     await request;
     assert.equal(closed.length, auto ? 1 : 0);
     if (auto) assert.equal(closed[0].reason, "Foregrounded");
+  }
+});
+
+
+test("occlusion auto PiP remains available independently of tab-switch auto PiP", async () => {
+  for (const hidden of ["minimized", "covered"]) {
+    const h = harness({ PIP_WHEN_SWITCHING_TABS: false, PIP_WHEN_OCCLUDED: true });
+    const win = h.browser.documentGlobal;
+    win.gBrowser.selectedBrowser = h.browser;
+    if (hidden === "minimized") win.windowState = win.STATE_MINIMIZED;
+    else win.isFullyOccluded = true;
+    let opens = 0;
+    h.pip.openPictureInPictureRequest = async () => opens++;
+    await h.pip.handlePictureInPictureRequest(h.wgp, h.data);
+    assert.equal(opens, 1, hidden);
+    h.pip.weakOccludedBrowserClosedDeliberately.add(h.browser);
+    await h.pip.handlePictureInPictureRequest(h.wgp, h.data);
+    assert.equal(opens, 1, "A deliberate close remains suppressed");
+    h.pip.weakOccludedBrowserClosedDeliberately.delete(h.browser);
+    win.windowState = 1;
+    win.isFullyOccluded = false;
+    await h.pip.handlePictureInPictureRequest(h.wgp, h.data);
+    assert.equal(opens, 1, "Returning to a visible selected tab cannot auto-open");
+  }
+});
+
+test("a selected occluded auto player survives setup and closes on restored visibility", async () => {
+  for (const restoreBeforeSetup of [false, true]) {
+    const h = harness({ PIP_WHEN_SWITCHING_TABS: false, PIP_WHEN_OCCLUDED: true });
+    const win = h.browser.documentGlobal;
+    win.gBrowser.selectedBrowser = h.browser;
+    win.isFullyOccluded = true;
+    let finishSetup;
+    const player = new Proxy({
+      setupPlayer: () => ({ actor: {}, setupPromise: new Promise(resolve => { finishSetup = resolve; }) }),
+    }, { get: (obj, key) => key === "then" ? undefined : obj[key] || (() => {}) });
+    h.pip.openPipWindow = async () => player;
+    h.pip.addPiPBrowserToWeakMap = () => {};
+    h.pip.addOriginatingWinToWeakMap = () => {};
+    h.pip.setUrlbarPipIconActive = () => {};
+    let closed = 0;
+    h.pip.closeSinglePipWindow = async () => closed++;
+    const opening = h.pip.openPictureInPictureRequest(h.wgp, h.data);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(h.pip.weakAutoPipBrowserToParent.has(h.browser), true);
+    win.isFullyOccluded = !restoreBeforeSetup;
+    finishSetup();
+    await opening;
+    assert.equal(closed, restoreBeforeSetup ? 1 : 0);
+    if (!restoreBeforeSetup) {
+      h.pip.unpipOccludedAutoPipBrowser(win);
+      assert.equal(closed, 0);
+      win.isFullyOccluded = false;
+      h.pip.unpipOccludedAutoPipBrowser(win);
+      assert.equal(closed, 1);
+    }
   }
 });

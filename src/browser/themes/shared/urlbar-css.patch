@@ -17,8 +17,8 @@ diff --git a/browser/themes/shared/urlbar.css b/browser/themes/shared/urlbar.css
 -     sides the input's own background doesn't cover. The view's margin is part
 -     of it because the surface wraps the view's margin box, not its border
 -     box. */
--  --urlbarView-joint-background-outset-inline: calc(var(--urlbar-background-overhang-open) + var(--urlbarView-margin-inline));
--  --urlbarView-joint-background-outset-block: calc(var(--urlbar-background-overhang-open) + var(--urlbarView-margin-block));
+-  --urlbarview-joint-background-outset-inline: calc(var(--urlbar-background-overhang-open) + var(--urlbarview-margin-inline));
+-  --urlbarview-joint-background-outset-block: calc(var(--urlbar-background-overhang-open) + var(--urlbarview-margin-block));
 -
    /* The container's block padding, which the popover takes as its offset from
       the container's border box. */
@@ -34,7 +34,7 @@ diff --git a/browser/themes/shared/urlbar.css b/browser/themes/shared/urlbar.css
      --urlbar-background-overhang-open: 0px;
    }
    &[uidensity="compact"] {
-@@ -142,18 +127,13 @@
+@@ -127,18 +112,13 @@
      min(var(--urlbar-background-border-radius), var(--urlbar-height) / 2) + var(--urlbar-background-overhang-open)
    );
    --urlbar-background-box-shadow-open: 0 0 14px 0 var(--chrome-box-shadow);
@@ -55,7 +55,7 @@ diff --git a/browser/themes/shared/urlbar.css b/browser/themes/shared/urlbar.css
    --urlbar-searchmode-switcher-panel-list-min-width: 17em;
 
    @media (prefers-contrast) {
-@@ -165,6 +145,7 @@
+@@ -150,6 +130,7 @@
      --urlbar-background-border-open: var(--urlbar-input-container-border-width) solid var(--panel-border-color);
      --urlbar-background-border-focused: var(--urlbar-background-border);
      --urlbar-background-box-shadow-open: 0 2px 14px var(--chrome-box-shadow);
@@ -63,7 +63,7 @@ diff --git a/browser/themes/shared/urlbar.css b/browser/themes/shared/urlbar.css
      /* We want the focus outline with the theme's border-color when focused.
         --toolbar-field-border-color-focus is set equal to --focus-outline-color
         on :root, but LWT themes can override this value. */
-@@ -173,8 +154,7 @@
+@@ -158,8 +139,7 @@
      --urlbar-input-container-outline-open: none;
      --urlbar-input-container-outline-open-focused: none;
      --urlbar-input-container-outline-offset-open: 0px;
@@ -73,7 +73,7 @@ diff --git a/browser/themes/shared/urlbar.css b/browser/themes/shared/urlbar.css
      --urlbar-searchmode-switcher-panel-list-min-width: auto;
    }
  }
-@@ -190,7 +170,7 @@
+@@ -175,7 +155,7 @@
  .urlbar:not([usertyping]) > .urlbar-input-container > .urlbar-go-button,
  .urlbar:not(#searchbar-new, [focused]) > .urlbar-input-container > .urlbar-go-button,
  #urlbar-revert-button-container {
@@ -82,7 +82,7 @@ diff --git a/browser/themes/shared/urlbar.css b/browser/themes/shared/urlbar.css
  }
 
  /* Document Picture-in-Picture API window */
-@@ -211,6 +191,8 @@
+@@ -196,6 +176,8 @@
  .urlbar-container {
    padding-block: var(--urlbar-container-padding-block);
    margin-inline: var(--urlbar-margin-inline);
@@ -91,7 +91,7 @@ diff --git a/browser/themes/shared/urlbar.css b/browser/themes/shared/urlbar.css
  }
 
  .urlbar {
-@@ -221,10 +203,27 @@
+@@ -206,10 +188,27 @@
    -moz-user-focus: ignore;
    user-select: none;
 
@@ -108,14 +108,14 @@ diff --git a/browser/themes/shared/urlbar.css b/browser/themes/shared/urlbar.css
 +  color: initial;
 +  background-color: initial;
 +
-+  &:popover-open {
++  &[popover-open] {
 +    display: block;
 +    inset-block-start: 0;
 +    width: 100%;
 +    margin-block-start: var(--urlbar-margin-block-start-open);
 +  }
 +
-+  &[in-page]:popover-open {
++  &[in-page][popover-open] {
 +    max-height: min(calc(100% - var(--urlbar-background-overhang-open)), 100vh);
 +    display: flex;
 +    flex-direction: column;
@@ -123,12 +123,12 @@ diff --git a/browser/themes/shared/urlbar.css b/browser/themes/shared/urlbar.css
  }
 
  .urlbar,
-@@ -342,30 +341,16 @@
+@@ -325,30 +324,16 @@
      border: var(--urlbar-background-border-focused);
    }
 
 -  .urlbar[popover-open] > & {
-+  .urlbar:popover-open:where([open], :not([in-page])) > & {
++  .urlbar[popover-open]:where([open], :not([in-page])) > & {
      border: var(--urlbar-background-border-open);
      box-shadow: var(--urlbar-background-box-shadow-open);
 -    inset-inline: calc(-1 * (var(--urlbar-background-overhang-open) + var(--urlbar-input-growth-open-inline)));
@@ -153,12 +153,12 @@ diff --git a/browser/themes/shared/urlbar.css b/browser/themes/shared/urlbar.css
 -      calc(-1 * var(--urlbar-joint-background-shadow-margin)) calc(-1 * var(--urlbar-joint-background-shadow-margin))
 -        calc(var(--urlbar-joint-background-overlap) - var(--urlbar-input-growth-open-block))
 -    );
-+  :root[uidensity="compact"] .urlbar:popover-open:not([open]) > & {
++  :root[uidensity="compact"] .urlbar[popover-open]:not([open]) > & {
 +    box-shadow: var(--urlbar-background-box-shadow-open-compact);
    }
 
    .urlbar[open] > & {
-@@ -390,21 +375,17 @@
+@@ -373,21 +358,17 @@
    border-radius: var(--urlbar-border-radius);
    overflow: clip;
 
@@ -167,27 +167,26 @@ diff --git a/browser/themes/shared/urlbar.css b/browser/themes/shared/urlbar.css
 -
 -  /* The negative margins keep the bar's own box, so the toolbar's layout
 -     doesn't change when the view opens. */
--  .urlbar[popover-open] > & {
+   .urlbar[popover-open] > & {
 -    margin-block: calc(-1 * var(--urlbar-input-growth-open-block));
 -    margin-inline: calc(-1 * var(--urlbar-input-growth-open-inline));
 -    padding-block: var(--urlbar-input-growth-open-block);
 -    padding-inline: calc(var(--urlbar-input-growth-open-inline) + var(--urlbar-input-container-padding));
-+  .urlbar:popover-open > & {
 +    width: 100%;
 +    height: 100%;
 +  }
 +
-+  .urlbar:popover-open:where([open], :not([in-page])) > & {
++  .urlbar[popover-open]:where([open], :not([in-page])) > & {
      outline: var(--urlbar-input-container-outline-open);
      outline-offset: var(--urlbar-input-container-outline-offset-open);
    }
 
 -  .urlbar[popover-open][focused] > & {
-+  .urlbar[focused]:popover-open:where([open], :not([in-page])) > & {
++  .urlbar[popover-open][focused]:where([open], :not([in-page])) > & {
      outline: var(--urlbar-input-container-outline-open-focused);
    }
 
-@@ -520,6 +501,10 @@
+@@ -503,6 +484,10 @@
    .urlbar:not([focused])[textoverflow="left"][domaindir="rtl"] > .urlbar-input-container > .urlbar-input-box > & {
      mask-image: linear-gradient(to right, transparent var(--urlbar-scheme-size), black calc(var(--urlbar-scheme-size) + 3ch));
    }
@@ -198,7 +197,7 @@ diff --git a/browser/themes/shared/urlbar.css b/browser/themes/shared/urlbar.css
  }
 
  #urlbar-scheme {
-@@ -576,70 +561,19 @@
+@@ -559,70 +544,19 @@
    position: relative;
  }
 
@@ -234,7 +233,7 @@ diff --git a/browser/themes/shared/urlbar.css b/browser/themes/shared/urlbar.css
 -       past it. */
 -    overflow-clip-margin: var(--urlbar-joint-background-shadow-margin);
 -
--    max-height: min(calc(100% - var(--urlbarView-joint-background-outset-block)), 100vh);
+-    max-height: min(calc(100% - var(--urlbarview-joint-background-outset-block)), 100vh);
 -  }
 -}
 -
@@ -246,7 +245,7 @@ diff --git a/browser/themes/shared/urlbar.css b/browser/themes/shared/urlbar.css
 -  display: block;
 -  position: absolute;
 -  z-index: -1;
--  inset-inline: calc(-1 * var(--urlbarView-joint-background-outset-inline));
+-  inset-inline: calc(-1 * var(--urlbarview-joint-background-outset-inline));
 -  background-color: var(--urlbar-background-color-focus);
 -  background-clip: border-box;
 -  border: var(--urlbar-background-border-open);
@@ -254,7 +253,7 @@ diff --git a/browser/themes/shared/urlbar.css b/browser/themes/shared/urlbar.css
 -  box-shadow: var(--urlbar-background-box-shadow-open);
 -
 -  .urlbar > .urlbarView > & {
--    inset-block: calc(-1 * var(--urlbarView-margin-block) - var(--urlbar-joint-background-overlap)) calc(-1 * var(--urlbarView-joint-background-outset-block));
+-    inset-block: calc(-1 * var(--urlbarview-margin-block) - var(--urlbar-joint-background-overlap)) calc(-1 * var(--urlbarview-joint-background-outset-block));
 -    border-start-start-radius: 0;
 -    border-start-end-radius: 0;
 -    clip-path: inset(
@@ -268,7 +267,7 @@ diff --git a/browser/themes/shared/urlbar.css b/browser/themes/shared/urlbar.css
      border: var(--urlbar-input-container-border);
 +  }
 +
-+  .urlbar:popover-open:where([open], :not([in-page])) {
++  .urlbar[popover-open]:where([open], :not([in-page])) {
 +    width: calc(var(--urlbar-width) + 2 * var(--urlbar-margin-inline));
 +
 +    > .urlbar-input-container {
@@ -279,7 +278,7 @@ diff --git a/browser/themes/shared/urlbar.css b/browser/themes/shared/urlbar.css
    }
  }
 
-@@ -1652,3 +1586,54 @@
+@@ -1646,3 +1580,54 @@
      }
    }
  }

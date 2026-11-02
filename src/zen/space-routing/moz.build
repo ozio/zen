@@ -5,7 +5,6 @@
 EXTRA_JS_MODULES.zen.spacerouting += [
     "ZenSpaceRoutingAI.sys.mjs",
     "ZenSpaceRoutingAISettings.mjs",
-    "ZenSpaceRoutingDialog.mjs",
     "ZenSpaceRoutingManager.sys.mjs",
     "ZenSpaceRoutingNavigation.sys.mjs",
     "ZenSpaceRoutingPolicy.sys.mjs",

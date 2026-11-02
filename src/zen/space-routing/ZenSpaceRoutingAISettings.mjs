@@ -17,8 +17,9 @@ const { PrivateBrowsingUtils: routingPrivacy } = ChromeUtils.importESModule(
 );
 
 export class ZenSpaceRoutingAISettings {
-  constructor(doc, win) {
+  constructor(doc, win, root = doc) {
     this.doc = doc;
+    this.root = root;
     this.win = win;
     this.events = new AbortController();
     this.preview = null;
@@ -26,7 +27,7 @@ export class ZenSpaceRoutingAISettings {
   }
 
   element(id) {
-    return this.doc.getElementById(`sr-${id}`);
+    return this.root.querySelector(`#sr-${id}`);
   }
 
   listen(id, event, callback) {
@@ -59,7 +60,7 @@ export class ZenSpaceRoutingAISettings {
     );
     this.renderSpaces();
     if (routingPrivacy.isWindowPrivate(this.win)) {
-      for (const field of this.doc.querySelectorAll(
+      for (const field of this.root.querySelectorAll(
         "#sr-ai input, #sr-ai textarea, #sr-ai button, #sr-preview button"
       )) {
         field.disabled = true;
@@ -152,6 +153,9 @@ export class ZenSpaceRoutingAISettings {
   }
 
   status(id, reason) {
+    if (this.events.signal.aborted) {
+      return;
+    }
     this.doc.l10n.setAttributes(
       this.element(id),
       `zen-space-routing-status-${reason}`
@@ -212,6 +216,9 @@ export class ZenSpaceRoutingAISettings {
     this.preview?.abort();
     this.events.abort();
     this.win.removeEventListener("ZenWorkspaceDataChanged", this.spaceChange);
-    this.element("ai-key").value = "";
+    const key = this.element("ai-key");
+    if (key) {
+      key.value = "";
+    }
   }
 }
