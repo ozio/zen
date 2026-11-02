@@ -117,8 +117,8 @@ add_task(async function test_match_type_changes_what_is_saved() {
   const chips = section.querySelectorAll(
     ".zen-library-routing-match-types .zen-library-filter-chip"
   );
-  Assert.equal(chips.length, 3, "the three ways to match a link are offered");
-  chips[2].click();
+  Assert.equal(chips.length, 4, "all four ways to match a link are offered");
+  section.querySelector('[data-l10n-id="library-space-routing-regex"]').click();
   await section.updateComplete;
 
   const input = await fillReference(section, "zen-browser\\.app");
@@ -137,17 +137,74 @@ add_task(async function test_match_type_changes_what_is_saved() {
   await closeLibrary();
 });
 
+add_task(async function test_html_labels_and_reorder_hit_target() {
+  clearRoutes();
+  for (const reference of ["example.test/team/*", "example.test"]) {
+    const route = gZenSpaceRoutingManager.createNewRoute();
+    route.reference = reference;
+    gZenSpaceRoutingManager.updateRoute(route);
+  }
+  gZenSpaceRoutingManager.saveRoutes();
+  const original = gZenSpaceRoutingManager
+    .getAllRoutes()
+    .map(route => route.id);
+  const section = await openRoutingSection();
+  await document.l10n.translateFragment(section);
+
+  const down = section.querySelector(".sr-move-down");
+  Assert.equal(
+    down.textContent.trim(),
+    "↓",
+    "the HTML button has a visible label"
+  );
+  Assert.ok(
+    down.getAttribute("aria-label"),
+    "the direction has an accessible name"
+  );
+  const row = down.closest(".zen-library-routing-row");
+  EventUtils.synthesizeMouseAtCenter(
+    section.querySelector(".zen-library-routing-footer"),
+    { type: "mousemove" }
+  );
+  const before = down.getBoundingClientRect();
+  EventUtils.synthesizeMouseAtCenter(row, { type: "mousemove" });
+  const hovered = down.getBoundingClientRect();
+  Assert.equal(
+    hovered.x,
+    before.x,
+    "hovering the row keeps the reorder hit target fixed"
+  );
+  EventUtils.synthesizeMouseAtCenter(down, {});
+  await TestUtils.waitForCondition(
+    () => gZenSpaceRoutingManager.getAllRoutes()[0].id === original[1],
+    "a pointer click moves the second rule ahead of the first"
+  );
+  Assert.deepEqual(
+    gZenSpaceRoutingManager.getAllRoutes().map(route => route.id),
+    [original[1], original[0]],
+    "both rules are retained in priority order"
+  );
+  section.querySelector(".zen-library-filter-button").click();
+  await section.updateComplete;
+  await document.l10n.translateFragment(section);
+  Assert.equal(
+    section
+      .querySelector('[data-l10n-id="zen-space-routing-url-mask"]')
+      .textContent.trim(),
+    "URL mask",
+    "the fourth match type is named in the HTML editor"
+  );
+  clearRoutes();
+  await closeLibrary();
+});
+
 add_task(async function test_a_pattern_that_cannot_be_read_is_not_saved() {
   clearRoutes();
   const section = await openRoutingSection();
   section.querySelector(".zen-library-filter-button").click();
   await section.updateComplete;
 
-  section
-    .querySelectorAll(
-      ".zen-library-routing-match-types .zen-library-filter-chip"
-    )[2]
-    .click();
+  section.querySelector('[data-l10n-id="library-space-routing-regex"]').click();
   await section.updateComplete;
 
   const input = await fillReference(section, "zen-browser.app[");
@@ -239,7 +296,7 @@ add_task(async function test_footer_sets_where_other_apps_land() {
   const picker = footer.querySelector(".zen-library-routing-select");
   const menu = await openPicker(picker);
   const space = [...menu.children].find(
-    item => item.dataset.value !== "most-recent-space"
+    item => !["most-recent-space", "first-space"].includes(item.dataset.value)
   );
   Assert.ok(space, "the spaces of this window are offered");
   const recent = menu.firstElementChild;
@@ -248,6 +305,11 @@ add_task(async function test_footer_sets_where_other_apps_land() {
     "landing wherever the user was last is shown without an icon"
   );
   await document.l10n.translateFragment(menu);
+  Assert.equal(
+    menu.querySelector('[data-value="first-space"]').getAttribute("label"),
+    "First Space",
+    "the first-Space destination has a XUL menu label"
+  );
   Assert.equal(
     recent.getAttribute("label"),
     "Most recent space",

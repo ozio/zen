@@ -1485,6 +1485,16 @@ zen-library-history-section {
 }
 
 zen-library-space-routing-section {
+  /* Reserve the delete control's space so hovering cannot move reorder buttons. */
+  #zen-library-panel & .zen-library-row-actions toolbarbutton {
+    display: inline-flex;
+    visibility: hidden;
+  }
+
+  #zen-library-panel & .zen-library-row:is(:hover, [menu-open]) .zen-library-row-actions toolbarbutton {
+    visibility: visible;
+  }
+
   #sr-priority,
   #sr-ai,
   #sr-preview {

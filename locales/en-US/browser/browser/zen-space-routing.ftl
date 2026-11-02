@@ -12,7 +12,9 @@ tab-context-zen-add-domain-to-sr =
             *[other] Add Route for Domains
         }
 
-zen-space-routing-first-space = First Space
+-zen-space-routing-first-space = First Space
+zen-space-routing-first-space = { -zen-space-routing-first-space }
+    .label = { -zen-space-routing-first-space }
 zen-space-routing-priority = Rules run from top to bottom. The first match wins.
 zen-space-routing-ai-enabled = Use Jev for external links without a matching rule
 zen-space-routing-ai-scope = Only links from other applications. Uncertain results and errors use the default Space below.
@@ -51,13 +53,12 @@ zen-space-routing-status-invalid-response = Invalid Jev response; using default
 zen-space-routing-status-invalid-spaces = Jev supports 1–254 Spaces
 zen-space-routing-status-settings-changed = Settings changed; using default
 zen-space-routing-status-failed = Could not complete the check. Verify the URL, settings and saved key.
-zen-space-routing-url-mask =
-    .label = URL mask
+zen-space-routing-url-mask = URL mask
 zen-space-routing-ai-description =
     .placeholder = What belongs in this Space?
-zen-space-routing-move-up =
-    .label = ↑
-    .tooltiptext = Move rule up
-zen-space-routing-move-down =
-    .label = ↓
-    .tooltiptext = Move rule down
+zen-space-routing-move-up = ↑
+    .title = Move rule up
+    .aria-label = Move rule up
+zen-space-routing-move-down = ↓
+    .title = Move rule down
+    .aria-label = Move rule down

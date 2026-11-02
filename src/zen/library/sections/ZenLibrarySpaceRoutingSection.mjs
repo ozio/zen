@@ -686,6 +686,7 @@ export class ZenLibrarySpaceRoutingSection extends ZenLibrarySearchSection {
           ${[-1, 1].map(
             offset => html`
               <button
+                class=${offset < 0 ? "sr-move-up" : "sr-move-down"}
                 data-l10n-id=${offset < 0 ? "zen-space-routing-move-up" : "zen-space-routing-move-down"}
                 ?disabled=${this.routes.indexOf(route) + offset < 0 || this.routes.indexOf(route) + offset >= this.routes.length}
                 @click=${event => {

@@ -29,7 +29,9 @@ tab-context-zen-add-domain-to-sr =
            *[other] Добавить маршрутизацию для доменов
         }
 
-zen-space-routing-first-space = Первое пространство
+-zen-space-routing-first-space = Первое пространство
+zen-space-routing-first-space = { -zen-space-routing-first-space }
+    .label = { -zen-space-routing-first-space }
 zen-space-routing-priority = Правила проверяются сверху вниз. Срабатывает первое совпадение.
 zen-space-routing-ai-enabled = Использовать Jev для внешних ссылок без подходящего правила
 zen-space-routing-ai-scope = Только ссылки из других приложений. При неуверенном ответе или ошибке используется пространство по умолчанию ниже.
@@ -68,13 +70,12 @@ zen-space-routing-status-invalid-response = Некорректный ответ 
 zen-space-routing-status-invalid-spaces = Jev поддерживает от 1 до 254 пространств
 zen-space-routing-status-settings-changed = Настройки изменились; выбран запасной вариант
 zen-space-routing-status-failed = Не удалось завершить проверку. Проверьте URL, настройки и сохранённый ключ.
-zen-space-routing-url-mask =
-    .label = Маска URL
+zen-space-routing-url-mask = Маска URL
 zen-space-routing-ai-description =
     .placeholder = Какие ссылки относятся к этому пространству?
-zen-space-routing-move-up =
-    .label = ↑
-    .tooltiptext = Поднять правило
-zen-space-routing-move-down =
-    .label = ↓
-    .tooltiptext = Опустить правило
+zen-space-routing-move-up = ↑
+    .title = Поднять правило
+    .aria-label = Поднять правило
+zen-space-routing-move-down = ↓
+    .title = Опустить правило
+    .aria-label = Опустить правило
