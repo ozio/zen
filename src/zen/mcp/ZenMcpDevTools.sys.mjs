@@ -261,14 +261,20 @@ export class ZenMcpDevTools {
       "target_unavailable",
       "DevTools has no target for this frame yet"
     );
-    const expression = `(async () => { const result = await (0, eval)(${JSON.stringify(source)}); return JSON.stringify((${boundedValue.toString()})(result)); })()`;
-    const response = await entry.commands.scriptCommand.execute(expression, {
+    const options = {
       selectedTargetFront,
       innerWindowID: expectedDocumentId,
       mapped: { await: true },
       disableBreaks: true,
       url: "zen-mcp-evaluation",
-    });
+    };
+    // DevTools evaluates the requested source once. A nested page eval would
+    // be blocked by extension/website CSP even though debugger evaluation is
+    // allowed, and retrying that source could repeat application side effects.
+    const response = await entry.commands.scriptCommand.execute(
+      source,
+      options
+    );
     if (response.exception || response.exceptionMessage) {
       const exception = boundedValue(
         response.exceptionMessage?.getGrip?.() ??
@@ -283,31 +289,91 @@ export class ZenMcpDevTools {
       }
       return { exception };
     }
-    let result = response.result;
-    const resultFront = result;
+    requireValue(
+      !response.hasException &&
+        !response.topLevelAwaitRejected &&
+        Object.hasOwn(response, "result"),
+      "evaluation_failed",
+      "Page JavaScript evaluation was rejected"
+    );
+    const result = response.result;
     try {
-      if (result?.string) {
-        result = await result.string();
-      } else if (result?.getGrip) {
-        result = await this.#text(entry, result.getGrip(), 1000000);
+      const grip = result?.getGrip?.() ?? result;
+      if (grip?.type === "object" && grip.actor) {
+        requireValue(
+          frame.currentWindowGlobal?.innerWindowId === expectedDocumentId,
+          "stale_document",
+          "The frame navigated after evaluation; inspect it again"
+        );
+        // Call a debugger-created serializer with the exact returned object.
+        // This preserves statements, promises, cycles and page-realm values
+        // without eval, temporary globals or a second execution of user code.
+        const serialized = await entry.commands.scriptCommand.execute(
+          `(value => JSON.stringify((${boundedValue.toString()})(value)))`,
+          options
+        );
+        const serializer = serialized.result;
+        let returned, thrown;
+        try {
+          requireValue(
+            typeof serializer?.apply === "function",
+            "evaluation_failed",
+            "DevTools could not create the result serializer"
+          );
+          const completion = await serializer.apply(null, [grip]);
+          thrown = completion.value?.throw;
+          requireValue(
+            completion.value && Object.hasOwn(completion.value, "return"),
+            "evaluation_failed",
+            "DevTools could not serialize the evaluated object"
+          );
+          returned = completion.value.return;
+          const text = await this.#text(
+            entry,
+            returned?.getGrip?.() ?? returned,
+            1000000
+          );
+          requireValue(
+            typeof text === "string",
+            "evaluation_failed",
+            "DevTools did not return a serialized value"
+          );
+          try {
+            return JSON.parse(text);
+          } catch {
+            throw new McpToolError(
+              "evaluation_failed",
+              "DevTools returned an invalid evaluation result"
+            );
+          }
+        } finally {
+          await returned?.release?.().catch(() => {});
+          await thrown?.release?.().catch(() => {});
+          await serializer?.release?.().catch(() => {});
+        }
+      }
+      if (grip?.type === "longString") {
+        return boundedValue(await this.#text(entry, grip, 1000001));
+      }
+      switch (grip?.type) {
+        case "undefined":
+          return boundedValue(undefined);
+        case "null":
+          return boundedValue(null);
+        case "NaN":
+        case "Infinity":
+        case "-Infinity":
+        case "-0":
+          return boundedValue(Number(grip.type));
+        case "BigInt":
+          return boundedValue(BigInt(grip.text));
+        case "symbol":
+          return boundedValue(Symbol(grip.name));
+        default:
+          return boundedValue(grip);
       }
     } finally {
-      if (typeof resultFront?.release === "function") {
-        await resultFront.release().catch(() => {});
-      }
-    }
-    requireValue(
-      typeof result === "string",
-      "evaluation_failed",
-      "DevTools did not return the serialized evaluation result"
-    );
-    try {
-      return JSON.parse(result);
-    } catch {
-      throw new McpToolError(
-        "evaluation_failed",
-        "DevTools returned an invalid evaluation result"
-      );
+      await result?.release?.().catch(() => {});
     }
   }
 

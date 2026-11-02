@@ -83,6 +83,161 @@ const {
 const { ZenMcpChild } = await load("src/zen/mcp/actors/ZenMcpChild.sys.mjs");
 const { ZenMcpParent } = await load("src/zen/mcp/actors/ZenMcpParent.sys.mjs");
 
+function cspEvaluationFixture() {
+  const { tab, top } = tabFixture();
+  const fixture = commandsFixture(top);
+  const expressions = [],
+    values = new Map(),
+    releases = [];
+  const context = vm.createContext({
+    eval() {
+      throw new EvalError("call to eval() blocked by CSP");
+    },
+  });
+  let nextActor = 0;
+  function front(value) {
+    if (value === undefined) return { type: "undefined" };
+    if (value === null) return { type: "null" };
+    if (typeof value === "bigint")
+      return { type: "BigInt", text: String(value) };
+    if (typeof value === "symbol")
+      return { type: "symbol", name: value.description };
+    if (
+      typeof value === "number" &&
+      (!Number.isFinite(value) || Object.is(value, -0))
+    ) {
+      return { type: Object.is(value, -0) ? "-0" : String(value) };
+    }
+    const long = typeof value === "string" && value.length > 10000;
+    if (!long && typeof value !== "object" && typeof value !== "function")
+      return value;
+    const actor = `synthetic-${++nextActor}`;
+    values.set(actor, value);
+    return {
+      getGrip: () =>
+        long
+          ? {
+              type: "longString",
+              actor,
+              initial: value.slice(0, 1000),
+              length: value.length,
+            }
+          : { type: "object", actor },
+      async apply(receiver, args) {
+        try {
+          const result = value(
+            ...args.map((arg) => (arg?.actor ? values.get(arg.actor) : arg)),
+          );
+          return { value: { return: front(result) } };
+        } catch (error) {
+          return { value: { throw: front(error) } };
+        }
+      },
+      async release() {
+        releases.push(actor);
+        values.delete(actor);
+      },
+    };
+  }
+  fixture.commands.scriptCommand.execute = async (expression, options) => {
+    expressions.push(expression);
+    assert.equal(options.innerWindowID, top.currentWindowGlobal.innerWindowId);
+    try {
+      return { result: front(await vm.runInContext(expression, context)) };
+    } catch (error) {
+      return { hasException: true, exceptionMessage: String(error) };
+    }
+  };
+  fixture.commands.client.request = async (packet) => {
+    assert.equal(packet.type, "substring");
+    assert.ok(packet.end <= 1000001, "long-string reads stay bounded");
+    return { substring: values.get(packet.to).slice(packet.start, packet.end) };
+  };
+  const provider = new ZenMcpDevTools(serviceFixture(new Map([["tab", tab]])), {
+    factory: () => ({ forTab: async () => fixture.commands }),
+  });
+  return { provider, top, expressions, releases, values };
+}
+
+for (const source of [
+  "({answer:42})",
+  "Promise.resolve({answer:42})",
+  "let answer=41; ({answer:answer+1})",
+]) {
+  test(`CSP-safe debugger evaluation preserves completion values: ${source}`, async () => {
+    const s = cspEvaluationFixture();
+    const result = await s.provider.evaluate("tab", s.top, source, {
+      id: "csp",
+    });
+    assert.deepEqual(result, { value: { answer: 42 }, truncated: false });
+    assert.equal(s.expressions.filter((value) => value === source).length, 1);
+    assert.equal(
+      s.values.size,
+      0,
+      "both result and serializer actors are released",
+    );
+    assert.equal(s.releases.length, 2);
+    await s.provider.destroy();
+  });
+}
+
+test("CSP-safe evaluation preserves primitive types, cycles and bounded long strings", async () => {
+  for (const [source, expected] of [
+    ["undefined", { type: "undefined" }],
+    ["null", null],
+    ["NaN", { type: "number", value: "NaN" }],
+    ["Infinity", { type: "number", value: "Infinity" }],
+    ["123n", { type: "bigint", value: "123" }],
+    ['Symbol("probe")', { type: "symbol", value: "Symbol(probe)" }],
+  ]) {
+    const s = cspEvaluationFixture();
+    assert.deepEqual(
+      (await s.provider.evaluate("tab", s.top, source, { id: "csp" })).value,
+      expected,
+    );
+    assert.equal(s.expressions.filter((value) => value === source).length, 1);
+    await s.provider.destroy();
+  }
+  const s = cspEvaluationFixture();
+  const cycle = await s.provider.evaluate(
+    "tab",
+    s.top,
+    "(()=>{const v={};v.self=v;return v})()",
+    { id: "csp" },
+  );
+  assert.deepEqual(cycle.value.self, { type: "circular" });
+  const long = await s.provider.evaluate("tab", s.top, '"x".repeat(1000020)', {
+    id: "csp",
+  });
+  assert.equal(long.value.length, 1000000);
+  assert.equal(long.truncated, true);
+  assert.equal(s.values.size, 0);
+  await s.provider.destroy();
+});
+
+test("CSP evaluation failures do not retry user code or retain remote actors", async () => {
+  const s = cspEvaluationFixture();
+  const source = 'throw new Error("synthetic failure")';
+  const result = await s.provider.evaluate("tab", s.top, source, { id: "csp" });
+  assert.match(result.exception, /synthetic failure/);
+  assert.equal(s.expressions.filter((value) => value === source).length, 1);
+  assert.equal(s.values.size, 0);
+  await s.provider.destroy();
+});
+
+test("CSP serializer failure releases its thrown value without rerunning user code", async () => {
+  const s = cspEvaluationFixture();
+  const source =
+    'JSON.stringify=()=>{throw Error("serializer failure")}; ({answer:42})';
+  await assert.rejects(
+    s.provider.evaluate("tab", s.top, source, { id: "csp" }),
+    { code: "evaluation_failed" },
+  );
+  assert.equal(s.expressions.filter((value) => value === source).length, 1);
+  assert.equal(s.values.size, 0);
+  await s.provider.destroy();
+});
+
 function documentFixture() {
   const win = {
     windowGlobalChild: { innerWindowId: 10 },
@@ -619,7 +774,7 @@ function commandsFixture(top) {
     scriptCommand: {
       async execute(expression, options) {
         commands.evaluation = { expression, options };
-        return { result: '{"value":42,"truncated":false}' };
+        return { result: 42 };
       },
     },
     async destroy() {
