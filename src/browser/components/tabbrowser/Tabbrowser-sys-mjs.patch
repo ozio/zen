@@ -1295,8 +1295,17 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      // Swap the dropped tab with a new one we create and then close
      // it in the other window (making it seem to have moved between
      // windows). We also ensure that the tab we create to swap into has
-@@ -8655,14 +9020,20 @@
+@@ -8649,20 +9014,25 @@
+       params.pinned = true;
      }
+
+-    if (aTab.hasAttribute("usercontextid")) {
+-      // new tab must have the same usercontextid as the old one
+-      params.userContextId = aTab.getAttribute("usercontextid");
+-    }
++    // The default container has no usercontextid attribute. Pass its numeric
++    // zero explicitly so a destination Space cannot supply another container.
++    params.userContextId = aTab.userContextId;
      params.skipLoad = true;
      let newTab = this.addWebTab("about:blank", params);
 +    newTab._zenContentsVisible = true;
@@ -1317,7 +1326,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
 
      if (selectTab) {
        this.selectedTab = newTab;
-@@ -9476,7 +9847,7 @@
+@@ -9476,7 +9846,7 @@
        // preventDefault(). It will still raise the window if appropriate.
        return;
      }
@@ -1326,7 +1335,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      this.documentGlobal.focus();
      aEvent.preventDefault();
    }
-@@ -9493,7 +9864,6 @@
+@@ -9493,7 +9863,6 @@
 
    on_TabGroupCollapse(aEvent) {
      aEvent.target.tabs.forEach(tab => {
@@ -1334,7 +1343,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
      });
    }
 
-@@ -9842,7 +10212,9 @@
+@@ -9842,7 +10211,9 @@
 
        let filter = Tabbrowser.#tabFilters.get(tab);
        if (filter) {
@@ -1344,7 +1353,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
 
          let listener = Tabbrowser.#tabListeners.get(tab);
          if (listener) {
-@@ -10636,6 +11008,7 @@
+@@ -10636,6 +11007,7 @@
            aWebProgress.isTopLevel
          ) {
            this._tab.setAttribute("busy", "true");
@@ -1352,7 +1361,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
            this.#tabbrowser._tabAttrModified(this._tab, ["busy"]);
            this._tab._notselectedsinceload = !this._tab.selected;
          }
-@@ -10716,6 +11089,7 @@
+@@ -10716,6 +11088,7 @@
        // known defaults. Note we use the original URL since about:newtab
        // redirects to a prerendered page.
        const shouldRemoveFavicon =
@@ -1360,7 +1369,7 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
          !this._browser.mIconURL &&
          !ignoreBlank &&
          !(originalLocation.spec in FAVICON_DEFAULTS);
-@@ -10893,13 +11267,6 @@
+@@ -10893,13 +11266,6 @@
            this._browser.originalURI = aRequest.originalURI;
          }
 
