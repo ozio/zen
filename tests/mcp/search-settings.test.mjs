@@ -493,3 +493,22 @@ test("pagehide aborts pending preview, releases client and prevents late UI writ
   assert.equal(element("zenMcpSearchOutput").textContent, "");
   assert.ok(calls.some((call) => call.cleanup));
 });
+
+test("preview resolves the owning chrome window without legacy ownerGlobal", async () => {
+  for (const ownerAPI of ["documentGlobal"]) {
+    const h = await paneHarness();
+    const browser = h.win.browsingContext.top.embedderElement;
+    const chromeWindow = browser.ownerGlobal;
+    delete browser.ownerGlobal;
+    if (ownerAPI === "documentGlobal") {
+      browser.documentGlobal = chromeWindow;
+    } else {
+      browser.ownerDocument = { defaultView: chromeWindow };
+    }
+    h.element("zenMcpSearchQuery").value = "cable";
+    await h.pane._test();
+    assert.equal(h.calls[0].args.windowId, "settings-window");
+    assert.equal(h.calls[1].args.action, "close");
+    h.pane.destroy();
+  }
+});

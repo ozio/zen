@@ -60,6 +60,10 @@ function createWorker(source) {
 function fail(code, message) {
   throw new McpToolError(code, message);
 }
+
+function ownerWindow(tab) {
+  return tab.ownerGlobal ?? tab.documentGlobal;
+}
 function aborted(signal) {
   requireValue(!signal?.aborted, "cancelled", "Search was cancelled");
 }
@@ -510,13 +514,13 @@ export class ZenMcpSearchTools {
         stage = "navigation";
         session.expectedURL = submission.uri.spec;
         this.trackNavigation(session, session.expectedURL);
+        // Match native search-bar navigation, including SameSite=Strict auth
+        // cookies. The URI is already restricted to this adapter's HTTP(S) site.
         session.tab.linkedBrowser.loadURI(
           Services.io.newURI(session.expectedURL),
           {
             triggeringPrincipal:
-              Services.scriptSecurityManager.createNullPrincipal({
-                userContextId: session.containerId,
-              }),
+              Services.scriptSecurityManager.getSystemPrincipal(),
             postData: submission.postData ?? null,
           },
         );
@@ -601,8 +605,12 @@ export class ZenMcpSearchTools {
       if (error.code === "search_target_changed") {
         session?.navigationCleanup?.();
       }
-      const code = error.code ?? "search_adapter_broken";
-      if (session && code === "search_adapter_broken") {
+      const code =
+        typeof error.code === "string" ? error.code : "search_failed";
+      if (
+        session &&
+        ["search_adapter_broken", "search_failed"].includes(code)
+      ) {
         session.failed = true;
       }
       const data = {
@@ -620,9 +628,10 @@ export class ZenMcpSearchTools {
           : { engineId: args.engineId }),
         error: {
           code,
-          message: error.code
-            ? error.message
-            : "Search adapter failed; repair or reset this engine in Search settings",
+          message:
+            typeof error.code === "string"
+              ? error.message
+              : "Browser search failed at this stage; inspect its tab or report the integration error",
           stage,
           repairable: code === "search_adapter_broken",
         },
@@ -656,7 +665,7 @@ export class ZenMcpSearchTools {
     }
     if (
       session.takenOver ||
-      tab.ownerGlobal.gBrowser.selectedTab === tab ||
+      ownerWindow(tab)?.gBrowser.selectedTab === tab ||
       tab.pinned ||
       tab.hasAttribute("zen-essential")
     ) {
@@ -668,7 +677,7 @@ export class ZenMcpSearchTools {
     }
     const owned =
       tab === session.tab &&
-      this.service.windowId(tab.ownerGlobal) === session.windowId &&
+      this.service.windowId(ownerWindow(tab)) === session.windowId &&
       Number(tab.getAttribute("usercontextid") || 0) === session.containerId &&
       tab.getAttribute("zen-workspace-id") === session.spaceId &&
       tab.linkedBrowser.currentURI.spec === session.expectedURL;
@@ -713,7 +722,7 @@ export class ZenMcpSearchTools {
         if (
           original === targetURL ||
           (sameDocument &&
-            session.tab.ownerGlobal.gBrowser.selectedTab !== session.tab)
+            ownerWindow(session.tab)?.gBrowser.selectedTab !== session.tab)
         ) {
           session.expectedURL = location.spec;
         }
@@ -993,7 +1002,7 @@ export class ZenMcpSearchTools {
     }
     try {
       this.assertTarget(session);
-      const win = session.tab.ownerGlobal;
+      const win = ownerWindow(session.tab);
       // A user who selected/pinned/moved/navigated the tab has taken ownership.
       if (
         session.tab.pinned ||

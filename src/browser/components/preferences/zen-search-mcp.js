@@ -297,7 +297,8 @@ var gZenSearchMcpPane = {
     if (!service.getStatus().enabled || !service.searchTools) {
       throw new Error(this._message("mcpDisabled"));
     }
-    const win = window.browsingContext?.top?.embedderElement?.ownerGlobal;
+    const browser = window.browsingContext?.top?.embedderElement;
+    const win = browser?.ownerGlobal ?? browser?.documentGlobal;
     if (!win || !service.getWindows().includes(win)) {
       throw new Error(this._message("noWindow"));
     }

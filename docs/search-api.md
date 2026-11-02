@@ -79,6 +79,7 @@ are retained in the error response for inspection or explicit close.
 | `search_login_required` | The website needs login |
 | `search_challenge` | CAPTCHA or another recognized website challenge |
 | `search_timeout` | Results did not become ready, or pagination did not complete |
+| `search_failed` | Browser integration failed at the reported stage; report it instead of changing extraction selectors |
 | `search_page_unavailable` | The requested transition was not observed; no navigation was sent |
 | `search_result_limit` | An append operation yielded no new records within the snapshot budget |
 | `search_target_changed` | The tab/document changed, or a previous navigation has an uncertain outcome |

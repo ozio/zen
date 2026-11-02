@@ -29,7 +29,7 @@ globalThis.Services = {
   uuid: { generateUUID: () => `{${randomUUID()}}` },
   io: { newURI: (spec) => ({ spec }) },
   prefs: { getStringPref: () => "" },
-  scriptSecurityManager: { createNullPrincipal: (attrs) => ({ attrs }) },
+  scriptSecurityManager: { getSystemPrincipal: () => ({ system: true }) },
 };
 for (const moduleName of [
   "ZenMcpUtils",
@@ -140,6 +140,10 @@ function harness(options = {}) {
             ({ usercontextid: "3", "zen-workspace-id": "space" })[key] ?? "",
           hasAttribute: () => false,
         };
+        if (options.ownerAPI === "documentGlobal") {
+          tab.documentGlobal = win;
+          delete tab.ownerGlobal;
+        }
         tab.linkedBrowser = {
           currentURI: { spec: "about:blank" },
           loadURI(uri, config) {
@@ -294,7 +298,11 @@ test("real engine submission, POST stream and container survive without focus ch
   assert.equal(result.items[0].price.amount, 1200);
   assert.equal(result.pagination.totalPages, null);
   assert.equal(h.calls[0].config.postData, stream);
-  assert.equal(h.calls[0].config.triggeringPrincipal.attrs.userContextId, 3);
+  assert.equal(h.calls[0].config.triggeringPrincipal.system, true);
+  assert.equal(
+    Number(h.tabs.values().next().value.getAttribute("usercontextid")),
+    3,
+  );
   assert.match(h.calls[0].load, /%E3%82%B1/);
   assert.equal(h.win.gBrowser.selectedTab, selected);
   const closeResult = await h.call("close", result.searchId);
@@ -690,5 +698,27 @@ test("a failed session cannot navigate using a missing or failed result snapshot
     ).length,
     0,
   );
+  h.provider.destroy();
+});
+
+test("native tab ownership works with Firefox documentGlobal without ownerGlobal", async () => {
+  for (const ownerAPI of ["documentGlobal"]) {
+    const h = harness({ ownerAPI });
+    const result = await h.start();
+    assert.equal(result.status, "ready");
+    assert.equal((await h.call("close", result.searchId)).closed, true);
+    assert.equal(h.tabs.size, 0);
+  }
+});
+
+test("unexpected browser failures are distinct from repairable adapter errors and do not echo exception contents", async () => {
+  const h = harness();
+  h.provider.collect = async () => {
+    throw new Error("private internal detail");
+  };
+  const result = await h.start();
+  assert.equal(errorData(result).code, "search_failed");
+  assert.equal(errorData(result).repairable, false);
+  assert.ok(!JSON.stringify(result).includes("private internal detail"));
   h.provider.destroy();
 });

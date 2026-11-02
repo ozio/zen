@@ -22,15 +22,26 @@ from marionette import ELEMENT_KEY
 
 class Fixture(BaseHTTPRequestHandler):
     leaks = 0
+    expected_cookie = ""
+    saw_strict_cookie = False
+    post_query = None
 
     def log_message(self, *_args):
         pass
+
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers.get('Content-Length', '0'))).decode('utf-8')
+        Fixture.post_query = parse_qs(body).get('q', [None])[0]
+        self.path = '/?' + body
+        self.do_GET()
 
     def do_GET(self):
         if self.path.startswith('/leak'):
             Fixture.leaks += 1
         args = parse_qs(urlsplit(self.path).query)
         query = args.get('q', ['cable'])[0]
+        if query == 'cookie':
+            Fixture.saw_strict_cookie = ('zen-search-probe=' + Fixture.expected_cookie) in self.headers.get('Cookie', '')
         page = int(args.get('page', ['1'])[0])
         special = {'empty': '<p class="empty">No results</p>',
                    'broken': '', 'challenge': '<p class="challenge">Challenge</p>',
@@ -53,6 +64,8 @@ class Fixture(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header('Content-Type', 'text/html; charset=utf-8')
         self.send_header('Content-Length', str(len(body)))
+        if query == 'seed':
+            self.send_header('Set-Cookie', 'zen-search-probe=' + Fixture.expected_cookie + '; Path=/; SameSite=Strict; HttpOnly')
         self.end_headers()
         self.wfile.write(body)
 
@@ -112,7 +125,7 @@ class Probe:
         self.results.append(entry)
         print(json.dumps(entry), flush=True)
 
-    def fixture_config(self, origin, transform=None):
+    def fixture_config(self, origin, transform=None, engine_id=None):
         descriptor = {'id': 'synthetic-search', 'name': 'Synthetic search', 'version': 1,
                       'origins': [origin], 'paths': ['/'], 'rows': 'article',
                       'fields': {'title': {'selector': 'a.title'}, 'url': {'selector': 'a.title', 'attribute': 'href'},
@@ -127,7 +140,7 @@ class Probe:
         self.chrome("""
           const {ZenMcpSearchSettings}=ChromeUtils.importESModule('resource:///modules/zen/mcp/ZenMcpSearchSettings.sys.mjs');
           await ZenMcpSearchSettings.set(arguments[0],arguments[1]);return true;
-        """, [self.engine_id, config])
+        """, [engine_id or self.engine_id, config])
 
     def start(self, query, engine=None, **extra):
         return self.call('zen_search', {'windowId': self.window, 'engineId': engine or self.engine_id,
@@ -206,6 +219,7 @@ class Probe:
         origin = 'http://127.0.0.1:' + str(server.server_port)
         marker = 'search-probe-' + uuid.uuid4().hex
         self.marker = marker
+        Fixture.expected_cookie = marker
         try:
             grant = self.chrome("""
               const {ZenMcpService:s}=ChromeUtils.importESModule('resource:///modules/zen/mcp/ZenMcpService.sys.mjs');
@@ -244,6 +258,20 @@ class Probe:
             assert numbered['pagination']['currentPage'] == 2, numbered
             self.close_search(first)
             self.record('native-search-pagination-focus', result='pass', totalPages=2)
+            seed = self.start('seed'); self.close_search(seed)
+            cookie = self.start('cookie'); self.close_search(cookie)
+            assert Fixture.saw_strict_cookie, 'Native engine navigation dropped SameSite=Strict authentication cookie'
+            post_engine = self.chrome("""
+              const {SearchService}=ChromeUtils.importESModule('moz-src:///toolkit/components/search/SearchService.sys.mjs');
+              const {ZenMcpService:s}=ChromeUtils.importESModule('resource:///modules/zen/mcp/ZenMcpService.sys.mjs');
+              const e=await SearchService.addUserEngine({name:arguments[0],url:arguments[1]+'/',method:'POST',params:new URLSearchParams({q:'{searchTerms}'})});
+              s.getWindow(arguments[2]).__zenSearchProbe.engineIds.push(e.id);return e.id;
+            """, [marker+'-post',origin,self.window])
+            self.fixture_config(origin,engine_id=post_engine)
+            posted = self.start('日本語 & cable',engine=post_engine)
+            assert posted.get('status') == 'ready' and Fixture.post_query == '日本語 & cable', posted
+            self.close_search(posted)
+            self.record('native-strict-cookie-and-post-submission', result='pass')
             for query, code in [('empty', None), ('broken', 'search_adapter_broken'), ('challenge', 'search_challenge'), ('login', 'search_login_required'), ('slow', 'search_timeout')]:
                 value = self.start(query, timeoutMs=1200)
                 if code:

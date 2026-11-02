@@ -142,10 +142,12 @@ export class ZenMcpChild extends JSWindowActorChild {
               args.limit,
             ),
           };
-        } catch {
+        } catch (error) {
           throw new McpToolError(
-            "search_adapter_broken",
-            "Search extraction failed; repair the adapter selectors or narrow its scope in Search settings",
+            error.code === "search_adapter_broken" ? "search_adapter_broken" : "search_failed",
+            error.code === "search_adapter_broken"
+              ? "Search extraction failed; repair the adapter selectors or narrow its scope in Search settings"
+              : "Browser search extraction failed; report this integration error",
           );
         }
       }
