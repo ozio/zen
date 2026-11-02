@@ -63,6 +63,11 @@ def configure(ctx: Context, chain: Dict[str, Any], env: Dict[str, str], jobs: in
         output.write('\n# Isolated local CLI safeguards\nac_add_options --disable-updater\n')
         output.write('export MOZ_SOURCE_REPO=https://github.com/ozio/zen\n')
         output.write('mk_add_options MOZ_MAKE_FLAGS="-j%s"\n' % jobs)
+        if platform.system() == "Darwin":
+            # Firefox's macOS launcher embeds LC_DYLD_ENVIRONMENT. LLVM 22's
+            # strip rejects that command; Apple's tool preserves it. Scope the
+            # choice to this generated build config, never the global PATH.
+            output.write("export STRIP=/usr/bin/strip\n")
         if shutil.which("sccache", path=env["PATH"]):
             output.write("ac_add_options --with-ccache=sccache\n")
 
