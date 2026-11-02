@@ -12,9 +12,9 @@ tab-context-zen-add-domain-to-sr =
             *[other] Add Route for Domains
         }
 
--zen-space-routing-first-space = First Space
-zen-space-routing-first-space = { -zen-space-routing-first-space }
-    .label = { -zen-space-routing-first-space }
+-zen-space-routing-first-space-label = First Space
+zen-space-routing-first-space = { -zen-space-routing-first-space-label }
+    .label = { -zen-space-routing-first-space-label }
 zen-space-routing-priority = Rules run from top to bottom. The first match wins.
 zen-space-routing-ai-enabled = Use Jev for external links without a matching rule
 zen-space-routing-ai-scope = Only links from other applications. Uncertain results and errors use the default Space below.

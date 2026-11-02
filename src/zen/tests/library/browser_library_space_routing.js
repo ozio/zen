@@ -31,12 +31,18 @@ async function openRoutingSection() {
 }
 
 async function closeLibrary() {
-  if (!Library.isLibraryOpen) {
+  const library = document.querySelector("zen-library");
+  if (library.hidden && !library.hasAttribute("transitioning")) {
     return;
   }
-  Library.toggle();
+  if (Library.isLibraryOpen) {
+    Library.toggle();
+  }
   await TestUtils.waitForCondition(
-    () => !Library.isLibraryOpen && Library.libraryProgress === 0,
+    () =>
+      library.hidden &&
+      !library.hasAttribute("transitioning") &&
+      Library.libraryProgress === 0,
     "the library settles closed"
   );
 }

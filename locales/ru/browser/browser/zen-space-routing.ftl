@@ -29,9 +29,9 @@ tab-context-zen-add-domain-to-sr =
            *[other] Добавить маршрутизацию для доменов
         }
 
--zen-space-routing-first-space = Первое пространство
-zen-space-routing-first-space = { -zen-space-routing-first-space }
-    .label = { -zen-space-routing-first-space }
+-zen-space-routing-first-space-label = Первое пространство
+zen-space-routing-first-space = { -zen-space-routing-first-space-label }
+    .label = { -zen-space-routing-first-space-label }
 zen-space-routing-priority = Правила проверяются сверху вниз. Срабатывает первое совпадение.
 zen-space-routing-ai-enabled = Использовать Jev для внешних ссылок без подходящего правила
 zen-space-routing-ai-scope = Только ссылки из других приложений. При неуверенном ответе или ошибке используется пространство по умолчанию ниже.
