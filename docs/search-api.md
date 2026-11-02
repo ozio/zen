@@ -155,6 +155,51 @@ from current committed source. It creates an independent temporary MCP grant,
 synthetic search engine and public-site test engines, exercises the HTTP tools,
 actual actor and worker, native preferences save/test/reset, and removes its
 own settings/engines/grant/tabs. It never imports a personal profile.
-Machine-local receipts are under `.zen-local/search-api/`. Packaging/native
-results are recorded after the exact candidate passes; source tests alone do
-not establish daily-browser compatibility or Linux/Windows behavior.
+Machine-local receipts are under `.zen-local/search-api/`. Website challenges
+are recorded as `blocked`, separately from successful extraction; a challenge
+never proves that the site's result selectors work.
+
+### Verified candidate, 3 November 2026
+
+Standalone source/package `945fc988e0098e1ecf270e8b92609dd3374979bd` passed
+on macOS 26.6.2 ARM64 with Firefox 159, Clang 22.1.8, macOS SDK 26.5,
+Node 22.23.3, Python 3.11.15 and Rust 1.95.0. The Developer ID signed package
+was launched from `/Applications/Zen Playground.app`; its identity and complete
+signature were checked after launch and after a graceful restart. The main
+application and personal profile were not replaced.
+
+- All 273 MCP tests passed. All 90 local-tooling tests passed after the native
+  macOS strip correction; the launcher retains its required dyld load command.
+- The packaged HTTP MCP exercised real background navigation, focus preservation,
+  next/previous/observed numbered pages, exact fixture totals, Strict HttpOnly
+  cookies, POST submission with Japanese text, delayed results, explicit empty,
+  broken adapters, login, challenge (including a site-restarted redirect),
+  timeout, worker transformation, capability isolation and forced termination.
+- The redesigned Search pane saved, tested and reset rules through actual native
+  UI controls. Its screenshot was visually reviewed. A separate graceful restart
+  preserved a custom override and engine, and reconnected the same temporary
+  MCP grant to the new, identity-verified process.
+- Each public site received two queries. Amazon returned 20/20 records, Mercari
+  15/6, DuckDuckGo 10/10 and GitHub 10/10. Their observed next transitions returned
+  20, 15, 15 and 10 records respectively; DuckDuckGo batches were deduplicated.
+- Google returned `search_challenge` for both queries in the clean Playground.
+  Separately, the current collector source ran against real Google DOM through
+  the existing main browser page-JS tool: 8 records, 10 on the actual next page,
+  and 7 for a Japanese query. This verifies extraction/pager selectors in the
+  normal profile; it does not claim the new HTTP search tool is installed there.
+  No cookies or personal state were copied to Playground.
+- Final cleanup verified zero remaining probe tabs, all temporary engines and
+  overrides removed, temporary grants revoked and baseline tabs preserved.
+
+Receipts: `.zen-local/search-api/native-945fc.json`, `google-main.json`,
+`restart.json`, `preferences.png`; package and build identities are retained in
+`.zen-local/artifacts/945fc988e0098e1ecf270e8b92609dd3374979bd/manifest.json` and
+`.zen-local/builds/945fc988e0098e1ecf270e8b92609dd3374979bd/build.json`.
+To relaunch the retained candidate after documentation-only commits:
+
+```sh
+python3.11 tools/local/dev.py run playground --sha 945fc988e0098e1ecf270e8b92609dd3374979bd
+```
+
+Full daily-browser compatibility gates (including Enpass and the daily profile)
+remain prerequisites for promotion. Linux and Windows were not run.
