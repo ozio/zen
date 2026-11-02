@@ -321,7 +321,7 @@ export class ZenMcpDevTools {
       return this.#serializeEvaluationObject(entry, grip, options);
     }
     if (grip?.type === "longString") {
-      return boundedValue(await this.#text(entry, grip, 1000001));
+      return boundedValue(await this.#text(entry, result, 1000001));
     }
     switch (grip?.type) {
       case "undefined":
@@ -368,11 +368,7 @@ export class ZenMcpDevTools {
         "DevTools could not serialize the evaluated object"
       );
       returned = completion.value.return;
-      const text = await this.#text(
-        entry,
-        returned?.getGrip?.() ?? returned,
-        1000000
-      );
+      const text = await this.#text(entry, returned, 1000000);
       requireValue(
         typeof text === "string",
         "evaluation_failed",
@@ -533,15 +529,21 @@ export class ZenMcpDevTools {
     if (typeof text === "string") {
       return text.slice(0, maxChars);
     }
-    if (text?.type === "longString") {
-      if (text.initial.length >= Math.min(text.length, maxChars)) {
-        return text.initial.slice(0, maxChars);
+    const grip = text?.getGrip?.() ?? text;
+    if (grip?.type === "longString") {
+      if (grip.initial.length >= Math.min(grip.length, maxChars)) {
+        return grip.initial.slice(0, maxChars);
+      }
+      // Registered fronts own their reply queue. A legacy client.request to
+      // that same actor cannot settle it; use the front's bounded RPC instead.
+      if (typeof text.substring === "function") {
+        return text.substring(0, Math.min(grip.length, maxChars));
       }
       const response = await entry.commands.client.request({
-        to: text.actor,
+        to: grip.actor,
         type: "substring",
         start: 0,
-        end: Math.min(text.length, maxChars),
+        end: Math.min(grip.length, maxChars),
       });
       return response.substring;
     }

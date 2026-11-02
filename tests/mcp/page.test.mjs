@@ -123,6 +123,12 @@ function cspEvaluationFixture() {
               length: value.length,
             }
           : { type: "object", actor },
+      substring: long
+        ? async (start, end) => {
+            assert.ok(end <= 1000001, "front reads remain bounded");
+            return value.substring(start, end);
+          }
+        : undefined,
       async apply(receiver, args) {
         try {
           const result = value(
@@ -149,9 +155,7 @@ function cspEvaluationFixture() {
     }
   };
   fixture.commands.client.request = async (packet) => {
-    assert.equal(packet.type, "substring");
-    assert.ok(packet.end <= 1000001, "long-string reads stay bounded");
-    return { substring: values.get(packet.to).slice(packet.start, packet.end) };
+    assert.fail("Registered fronts must use their own RPC queue");
   };
   const provider = new ZenMcpDevTools(serviceFixture(new Map([["tab", tab]])), {
     factory: () => ({ forTab: async () => fixture.commands }),
@@ -211,6 +215,13 @@ test("CSP-safe evaluation preserves primitive types, cycles and bounded long str
   });
   assert.equal(long.value.length, 1000000);
   assert.equal(long.truncated, true);
+  const object = await s.provider.evaluate(
+    "tab",
+    s.top,
+    '({payload:"x".repeat(30000)})',
+    { id: "csp" },
+  );
+  assert.equal(object.value.payload.length, 30000);
   assert.equal(s.values.size, 0);
   await s.provider.destroy();
 });
