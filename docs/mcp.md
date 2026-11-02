@@ -107,6 +107,7 @@ claude mcp add --transport http --scope user zen 'http://127.0.0.1:3923/mcp' --h
 | Интерфейс | `zen_chrome_snapshot`, `zen_chrome_action` |
 | Страницы | `zen_page_frames`, `zen_page_snapshot`, `zen_page_text`, `zen_page_action`, `zen_page_navigate`, `zen_page_wait`, `zen_dialog` |
 | Изображения | `zen_screenshot` — viewport страницы/фрейма/интерфейса или область внутри него, PNG/JPEG |
+| Поиск | `zen_search_engines`, `zen_search` — [адаптеры, пагинация, ошибки и локальные настройки](search-api.md) |
 | DevTools | `zen_javascript`, `zen_console`, `zen_network` |
 | Закладки и история | `zen_bookmarks_list`, `zen_bookmark`, `zen_history_list`, `zen_history` |
 | Загрузки | `zen_downloads_list`, `zen_download` |

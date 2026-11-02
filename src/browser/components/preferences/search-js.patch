@@ -1,0 +1,19 @@
+diff --git a/browser/components/preferences/search.js b/browser/components/preferences/search.js
+--- a/browser/components/preferences/search.js
++++ b/browser/components/preferences/search.js
+@@ -4,6 +4,7 @@
+ 
+ /* import-globals-from extensionControlled.js */
+ /* import-globals-from preferences.js */
++/* import-globals-from zen-search-mcp.js */
+ 
+ ChromeUtils.importESModule(
+   "chrome://browser/content/preferences/config/search.mjs",
+@@ -48,6 +49,7 @@
+   _engineStore: null,
+ 
+   init() {
++    void gZenSearchMcpPane.init();
+     initSettingGroup("defaultEngine");
+     initSettingGroup("searchSuggestions");
+     initSettingGroup("firefoxSuggest");

@@ -25,6 +25,7 @@ ChromeUtils.defineESModuleGetters(lazy, {
   ZenMcpMediaTools: "resource:///modules/zen/mcp/ZenMcpMediaTools.sys.mjs",
   ZenMcpSiteTools: "resource:///modules/zen/mcp/ZenMcpSiteTools.sys.mjs",
   ZenMcpSidebarTools: "resource:///modules/zen/mcp/ZenMcpSidebarTools.sys.mjs",
+  ZenMcpSearchTools: "resource:///modules/zen/mcp/ZenMcpSearchTools.sys.mjs",
   createAgentSetup: "resource:///modules/zen/mcp/ZenMcpAgentSetup.sys.mjs",
 });
 const MAX_BODY = 4 * 1024 * 1024;
@@ -413,6 +414,7 @@ class ZenMcpServiceImpl {
       this.mediaTools = new lazy.ZenMcpMediaTools(this);
       this.siteTools = new lazy.ZenMcpSiteTools(this);
       this.sidebarTools = new lazy.ZenMcpSidebarTools(this);
+      this.searchTools = new lazy.ZenMcpSearchTools(this);
       this.providers = [
         this.browserTools,
         this.pageTools,
@@ -420,6 +422,7 @@ class ZenMcpServiceImpl {
         this.mediaTools,
         this.siteTools,
         this.sidebarTools,
+        this.searchTools,
       ];
       await this.sidebarTools.init();
       this.toolList = [
@@ -868,6 +871,7 @@ class ZenMcpServiceImpl {
     this.protocol?.pruneSessions();
     this.pageTools?.pruneBrowserContexts();
     this.workspaceTools?.prune();
+    this.searchTools?.prune();
     for (const transport of [...this.transports]) {
       if (transport.response._connection._closed || transport.response._ended) {
         this.transports.delete(transport);

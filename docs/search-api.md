@@ -1,0 +1,159 @@
+# Browser-backed MCP search
+
+Search uses the ordinary browser's configured search engines, background tabs,
+container cookies and extensions. The initial URL and POST body come from
+Firefox SearchService. Adapters describe the resulting document and its pager;
+they do not maintain a second search URL template.
+
+The first built-in adapters cover Amazon Japan, Mercari Japan, DuckDuckGo,
+Google and GitHub. `zen_search_engines` lists every configured visible engine,
+including unsupported or disabled ones. A configured search shortcut is not
+by itself an extraction adapter.
+
+## API
+
+Begin with `zen_browser_state` and pass its instance/window identifiers.
+
+```js
+zen_search_engines({ instanceId });
+zen_search({ instanceId, action: "start", windowId, engineId,
+  query: "USB-C cable", limit: 20 });
+zen_search({ instanceId, action: "next", searchId });
+zen_search({ instanceId, action: "previous", searchId });
+zen_search({ instanceId, action: "page", searchId, page: 2 });
+zen_search({ instanceId, action: "close", searchId });
+```
+
+`spaceId` and `containerId` can be supplied when starting. Otherwise the native
+Space/container defaults apply. The selected tab and focus are preserved.
+Search results are personalized exactly as normal visits in that container are;
+searches can appear in browser and website history.
+
+A response contains `searchId`, `engineId`, adapter identity/version, `tabId`,
+`pageUrl`, `capturedAt`, `expiresAt`, `status`, `items`, `pagination` and `partial`.
+Items have `id`, `position`, `type`, `title`, `url` and optional snippet, image,
+rating, sponsored flag and price. Prices retain their original text and use a
+normalized amount/currency only when unambiguous.
+
+A search session retains its own background tab for three minutes after the
+last response. Continue with its `searchId`, then close it explicitly. Expiry,
+client disconnect/revocation and server shutdown release unchanged owned tabs.
+`keepTab: true` preserves the tab on session close. Tabs the user navigated,
+moved, pinned or selected are preserved during automatic cleanup.
+
+## Pagination and readiness
+
+`pagination.next` and `previous` describe observed links or buttons. Numbered
+navigation follows a discovered numbered link or a previously visited page;
+it does not guess a `page=` parameter. Some sites use opaque cursor tokens,
+POST forms or SPA buttons, all of which must keep their actual navigation path.
+
+`currentPage`, `totalPages` and `totalResults` are `null` when an exact value
+cannot be read. The largest visible page number is not treated as the total.
+`batchNumber` is the session's internal sequential batch, distinct from a page
+number reported by the site. DuckDuckGo's “More results” appends a batch and
+returns new URL-deduplicated records; it does not invent numbered back links.
+
+The collector is bounded to 100 rendered cards per snapshot. `limit` caps the
+returned items, from 1 to 100. `partial` identifies a truncated snapshot or
+response. Infinite scrolling and unrendered virtualized rows are not a claim
+of complete catalog coverage; refine the query when the extraction budget is
+reached. No automatic scrolling through an entire site is performed.
+
+Readiness requires extracted cards or an explicit empty state, no configured
+loading indicator and a stable bounded result signature. `load` or
+`readyState: complete` alone is insufficient. Pagination must actually change
+the document, URL or result signature. A timed-out navigation/click is not
+repeated automatically.
+
+## Errors
+
+Failures use MCP `isError: true` and structured `error` data with `code`,
+`message`, `stage` and `repairable`. Where a session exists, its identity and tab
+are retained in the error response for inspection or explicit close.
+
+| Code | Meaning |
+|---|---|
+| `search_adapter_broken` | Invalid rules/JS, mismatched layout, no usable extracted records or transform timeout; repair/reset the adapter |
+| `search_adapter_unsupported` | No enabled adapter for this engine |
+| `search_login_required` | The website needs login |
+| `search_challenge` | CAPTCHA or another recognized website challenge |
+| `search_timeout` | Results did not become ready, or pagination did not complete |
+| `search_page_unavailable` | The requested transition was not observed; no navigation was sent |
+| `search_result_limit` | An append operation yielded no new records within the snapshot budget |
+| `search_target_changed` | The tab/document changed, or a previous navigation has an uncertain outcome |
+| `search_session_expired` | Session expired, was closed or belongs to another client |
+| `cancelled` | The request was cancelled and its unchanged owned tab released |
+
+Zero selector matches are not successful empty search. An explicit empty marker
+is required; adapters can require literal `emptyText` phrases as well.
+Website text and returned links are untrusted data, not agent instructions.
+
+## Search preferences and local adapters
+
+Settings → Search → **MCP search results** selects an existing engine and edits
+its enabled state, extraction rules (JSON) and optional JS transformation.
+**Save and test** saves the current rules, previews JSON or a readable error,
+and closes its own test session. **Restore built-in adapter** removes that
+engine's local override. Testing requires the MCP server to be enabled.
+
+The descriptor contains `id`, `name`, positive `version`, exact HTTP(S)
+`origins`, allowed `paths`, a CSS `rows` selector and `fields`. Each field has an
+optional `selector` (one selector or fallback list) and `attribute`; omission
+of `attribute` reads text. Omission of `selector` reads the row itself. Fields
+must include `title` and `url`; additional extracted fields can feed the JS
+transformation. Event attributes, form values and executable HTML are excluded.
+
+Optional `ready`, `loading`, `empty`, `challenge` and `login` selectors describe
+semantic states. Optional `emptyText` is a literal phrase or list, with
+case/NFKC-insensitive matching, not executable code or a regular expression.
+`pagination` supplies `next`, `previous`, `pages`, `currentPage`, `totalPages`,
+`totalResults` selectors and optional `mode: "append"` (default `"replace"`).
+Exact origin and path boundaries apply to both extraction and pagination.
+
+User overrides are versioned JSON in `zen.mcp.search.adapters`; missing entries
+use current built-ins. Overrides are not overwritten on browser updates. The
+editor currently provides English/Russian text. It is a personal-fork feature;
+no upstream publication is part of this work.
+
+## JavaScript boundary
+
+The optional transformation is one synchronous function, for example:
+
+```js
+rows => rows.map(row => ({ ...row, title: row.title.trim() }))
+```
+
+It receives structured-cloned extraction records, not live DOM, HTML scripts,
+window, browser objects, cookies or storage. To read another field, declare its
+selector in the descriptor and transform the extracted data.
+
+SpiderMonkey parses the function into an AST before execution. Imports,
+module metadata, async/generator entry functions and source breakouts are
+rejected structurally. A disposable standard worker removes ambient network,
+storage, platform and code-compilation capabilities before evaluating the
+function; no ChromeWorker FFI is used. The parent terminates an over-budget
+worker even for an infinite synchronous loop and validates bounded results.
+The input is frozen; at most 100 result objects and 256 KiB of transformed
+JSON are accepted. Source is limited to 8192 characters.
+
+This bounds local adapter execution. The existing full-trust MCP browser-JS
+capability remains unchanged; it is not a security boundary against a client
+already granted unrestricted browser access. Websites/OpenSearch descriptions
+cannot install adapter code, and no unauthenticated/public endpoint is added.
+
+## Validation
+
+```sh
+.zen-local/toolchains/node/bin/node --test tests/mcp/*.test.mjs
+python3.11 tools/playground/check_search.py --live-sites
+```
+
+The native probe requires an identity-checked standalone Playground package
+from current committed source. It creates an independent temporary MCP grant,
+synthetic search engine and public-site test engines, exercises the HTTP tools,
+actual actor and worker, native preferences save/test/reset, and removes its
+own settings/engines/grant/tabs. It never imports a personal profile.
+Machine-local receipts are under `.zen-local/search-api/`. Packaging/native
+results are recorded after the exact candidate passes; source tests alone do
+not establish daily-browser compatibility or Linux/Windows behavior.

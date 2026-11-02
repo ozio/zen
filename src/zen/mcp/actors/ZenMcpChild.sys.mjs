@@ -20,6 +20,8 @@ import {
   visibleElement,
 } from "resource:///actors/ZenMcpInteraction.sys.mjs";
 import { setTimeout, clearTimeout } from "resource://gre/modules/Timer.sys.mjs";
+import { snapshotSearchDocument } from "resource:///modules/zen/mcp/ZenMcpSearchSnapshot.sys.mjs";
+import { validateSearchAdapter } from "resource:///modules/zen/mcp/ZenMcpSearchAdapters.sys.mjs";
 
 export class ZenMcpChild extends JSWindowActorChild {
   #snapshots = new SnapshotStore();
@@ -130,6 +132,23 @@ export class ZenMcpChild extends JSWindowActorChild {
     switch (command) {
       case "identity":
         return this.#identity();
+      case "searchSnapshot": {
+        try {
+          return {
+            ...this.#identity(),
+            ...snapshotSearchDocument(
+              win,
+              validateSearchAdapter(args.adapter),
+              args.limit,
+            ),
+          };
+        } catch {
+          throw new McpToolError(
+            "search_adapter_broken",
+            "Search extraction failed; repair the adapter selectors or narrow its scope in Search settings",
+          );
+        }
+      }
       case "snapshot":
         return {
           ...this.#identity(),

@@ -1,0 +1,46 @@
+diff --git a/browser/components/preferences/search.inc.xhtml b/browser/components/preferences/search.inc.xhtml
+--- a/browser/components/preferences/search.inc.xhtml
++++ b/browser/components/preferences/search.inc.xhtml
+@@ -3,6 +3,7 @@
+    - You can obtain one at http://mozilla.org/MPL/2.0/. -->
+ 
+     <script src="chrome://browser/content/preferences/search.js"/>
++    <script src="chrome://browser/content/preferences/zen-search-mcp.js"/>
+     <html:template id="template-paneSearch">
+     <hbox id="searchCategory"
+           class="subcategory"
+@@ -80,4 +81,34 @@
+         <label id="addEngines" data-l10n-id="search-find-more-link" is="text-link"></label>
+       </hbox>
+     </groupbox>
++    <groupbox id="zenMcpSearchGroup" data-category="paneSearch" hidden="true">
++      <label><html:h2 data-zen-search-message="title"/></label>
++      <description data-zen-search-message="description"/>
++      <html:label for="zenMcpSearchEngine" data-zen-search-message="engine"/>
++      <html:select id="zenMcpSearchEngine" style="width: 100%;"/>
++      <html:label style="margin-block: 8px;">
++        <html:input id="zenMcpSearchEnabled" type="checkbox"/>
++        <html:span data-zen-search-message="enabled"/>
++      </html:label>
++      <description id="zenMcpSearchAdapterStatus"/>
++      <html:label for="zenMcpSearchAdapter" data-zen-search-message="adapter"/>
++      <html:textarea id="zenMcpSearchAdapter" rows="12" spellcheck="false" wrap="off"
++                     style="width: 100%; box-sizing: border-box; font-family: monospace;"/>
++      <html:label for="zenMcpSearchTransform" data-zen-search-message="transform"/>
++      <html:textarea id="zenMcpSearchTransform" rows="5" maxlength="8192" spellcheck="false"
++                     placeholder="rows => rows" style="width: 100%; box-sizing: border-box; font-family: monospace;"/>
++      <description data-zen-search-message="transformHelp"/>
++      <hbox>
++        <html:button id="zenMcpSearchSave" data-zen-search-message="save"/>
++        <html:button id="zenMcpSearchReset" data-zen-search-message="reset"/>
++      </hbox>
++      <html:label for="zenMcpSearchQuery" data-zen-search-message="query"/>
++      <hbox align="center">
++        <html:input id="zenMcpSearchQuery" type="text" maxlength="4096" style="flex: 1;"/>
++        <html:button id="zenMcpSearchTest" data-zen-search-message="test"/>
++      </hbox>
++      <description id="zenMcpSearchStatus" role="status" aria-live="polite"/>
++      <html:label for="zenMcpSearchOutput" data-zen-search-message="preview"/>
++      <html:pre id="zenMcpSearchOutput" tabindex="0" style="white-space: pre-wrap; overflow-wrap: anywhere; max-height: 400px; overflow: auto;"/>
++    </groupbox>
+     </html:template>

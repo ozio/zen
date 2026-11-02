@@ -138,6 +138,7 @@ async function fixture() {
         ZenMcpMediaTools: Provider,
         ZenMcpSiteTools: Provider,
         ZenMcpSidebarTools: Provider,
+        ZenMcpSearchTools: Provider,
       });
     },
   };

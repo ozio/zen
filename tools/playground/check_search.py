@@ -1,0 +1,317 @@
+"""Exercise the packaged search API through an independent Playground MCP grant.
+
+Uses synthetic fixtures and optional public website searches. Never attaches to
+main Zen, imports personal state, or persists the temporary bearer token.
+"""
+import argparse
+import html
+import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import subprocess
+import threading
+import time
+from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.request import Request, urlopen
+import uuid
+
+from bridge import Bridge
+from marionette import ELEMENT_KEY
+
+
+class Fixture(BaseHTTPRequestHandler):
+    leaks = 0
+
+    def log_message(self, *_args):
+        pass
+
+    def do_GET(self):
+        if self.path.startswith('/leak'):
+            Fixture.leaks += 1
+        args = parse_qs(urlsplit(self.path).query)
+        query = args.get('q', ['cable'])[0]
+        page = int(args.get('page', ['1'])[0])
+        special = {'empty': '<p class="empty">No results</p>',
+                   'broken': '', 'challenge': '<p class="challenge">Challenge</p>',
+                   'login': '<form class="login"><input type="password"></form>', 'slow': '<p class="loading">Loading</p>'}
+        rows = ''.join('<article><a class="title" href="/item/%d">%s %d</a><span class="price">JPY 1200</span></article>' %
+                       (n, html.escape(query), n) for n in range(page * 2 - 1, page * 2 + 1))
+        content = special.get(query, rows)
+        if query == 'delayed':
+            content = '<p class="loading">Loading</p><script>setTimeout(()=>{document.querySelector(".results").innerHTML=' + json.dumps(rows) + '},500)</script>'
+        next_link = '<a class="next" href="/?%s">Next</a>' % html.escape(urlencode({'q': query, 'page': 2})) if page == 1 else ''
+        previous = '<a class="previous" href="/?%s">Previous</a>' % html.escape(urlencode({'q': query, 'page': 1})) if page == 2 else ''
+        body = ('<!doctype html><meta charset="utf-8"><title>Search fixture</title>'
+                '<main class="results">%s</main><nav>%s%s<a class="page" href="/?q=cable&page=2">2</a></nav>'
+                '<span class="current">%d</span><span class="total-pages">2</span><span class="total-results">4</span>' %
+                (content, next_link, previous, page)).encode()
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/html; charset=utf-8')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+class Probe:
+    def __init__(self, repo, output, live, source_sha=None):
+        self.repo, self.output, self.live = repo, output, live
+        self.source_sha = source_sha
+        self.bridge = Bridge(repo)
+        self.results = []
+        self.counter = 0
+        self.token = self.endpoint = self.session = None
+        self.searches = []
+
+    def chrome(self, source, args=None):
+        self.bridge.verified()
+        self.bridge.client.sock.settimeout(90)
+        self.bridge.client.command('WebDriver:SetTimeouts', {'script': 85000})
+        result = self.bridge.client.script('const done=arguments[arguments.length-1];(async()=>{' + source +
+                                          '})().then(done,error=>done({probeError:String(error)}));', args or [], asynchronous=True)
+        if isinstance(result, dict) and 'probeError' in result:
+            raise AssertionError(result)
+        return result
+
+    def rpc(self, method, params, notify=False):
+        self.counter += 1
+        headers = {'Content-Type': 'application/json', 'Accept': 'application/json, text/event-stream',
+                   'Authorization': 'Bearer ' + self.token}
+        if self.session:
+            headers['Mcp-Session-Id'] = self.session
+        payload = {'jsonrpc': '2.0', 'method': method, 'params': params}
+        if not notify:
+            payload['id'] = self.counter
+        with urlopen(Request(self.endpoint, data=json.dumps(payload).encode(), headers=headers), timeout=80) as response:
+            self.session = response.headers.get('Mcp-Session-Id', self.session)
+            raw = response.read()
+            value = json.loads(raw) if raw else {'result': {}}
+        assert 'error' not in value, value
+        return value['result']
+
+    def call(self, name, args=None):
+        value = self.rpc('tools/call', {'name': name, 'arguments': {**({} if name == 'zen_browser_state' else {'instanceId': self.instance}), **(args or {})}})
+        data = value.get('structuredContent')
+        if not data:
+            data = json.loads(value['content'][0]['text'])
+        if name == 'zen_search' and data.get('searchId'):
+            self.searches.append(data['searchId'])
+        return data
+
+    def record(self, name, **value):
+        entry = {'name': name, **value}
+        self.results.append(entry)
+        print(json.dumps(entry), flush=True)
+
+    def fixture_config(self, origin, transform=None):
+        descriptor = {'id': 'synthetic-search', 'name': 'Synthetic search', 'version': 1,
+                      'origins': [origin], 'paths': ['/'], 'rows': 'article',
+                      'fields': {'title': {'selector': 'a.title'}, 'url': {'selector': 'a.title', 'attribute': 'href'},
+                                 'priceText': {'selector': '.price'}},
+                      'ready': '.results', 'empty': '.empty', 'emptyText': 'No results',
+                      'challenge': '.challenge', 'login': '.login', 'loading': '.loading',
+                      'pagination': {'next': '.next', 'previous': '.previous', 'pages': '.page',
+                                     'currentPage': '.current', 'totalPages': '.total-pages', 'totalResults': '.total-results'}}
+        config = {'enabled': True, 'adapter': descriptor}
+        if transform:
+            config['transformSource'] = transform
+        self.chrome("""
+          const {ZenMcpSearchSettings}=ChromeUtils.importESModule('resource:///modules/zen/mcp/ZenMcpSearchSettings.sys.mjs');
+          await ZenMcpSearchSettings.set(arguments[0],arguments[1]);return true;
+        """, [self.engine_id, config])
+
+    def start(self, query, engine=None, **extra):
+        return self.call('zen_search', {'windowId': self.window, 'engineId': engine or self.engine_id,
+                                      'query': query, 'timeoutMs': 10000, **extra})
+
+    def close_search(self, value):
+        if value.get('searchId'):
+            self.call('zen_search', {'action': 'close', 'searchId': value['searchId']})
+
+    def content(self, source, args=None):
+        self.bridge.client.command('Marionette:SetContext', {'value': 'content'})
+        return self.bridge.client.script(source, args or [])
+
+    def element(self, selector):
+        self.bridge.client.command('Marionette:SetContext', {'value': 'content'})
+        value = self.bridge.client.command('WebDriver:FindElement', {'using': 'css selector', 'value': selector})
+        value = value.get('value', value)
+        return value[ELEMENT_KEY]
+
+    def click(self, selector):
+        self.bridge.client.command('WebDriver:ElementClick', {'id': self.element(selector)})
+
+    def type(self, selector, value):
+        element_id = self.element(selector)
+        self.bridge.client.command('WebDriver:ElementClear', {'id': element_id})
+        self.bridge.client.command('WebDriver:ElementSendKeys', {'id': element_id, 'text': value})
+
+    def wait_content(self, source):
+        for _ in range(200):
+            value = self.content(source)
+            if value:
+                return value
+            time.sleep(0.1)
+        raise AssertionError('Preferences did not reach expected state')
+
+    def check_settings_ui(self, marker, origin):
+        self.bridge.client.command('Marionette:SetContext', {'value': 'content'})
+        before = set(self.bridge.client.command('WebDriver:GetWindowHandles'))
+        pref = self.call('zen_tab', {'action': 'create', 'windowId': self.window, 'url': 'about:preferences#search', 'select': True})
+        pref_id = pref['tab']['tabId']
+        try:
+            handles = set(self.bridge.client.command('WebDriver:GetWindowHandles')) - before
+            assert len(handles) == 1, handles
+            self.bridge.client.command('WebDriver:SwitchToWindow', {'handle': handles.pop()})
+            self.wait_content("return !!document.querySelector('#zenMcpSearchEngine option')")
+            self.bridge.client.command('WebDriver:ElementSendKeys', {'id': self.element('#zenMcpSearchEngine'), 'text': marker})
+            self.wait_content("return document.querySelector('#zenMcpSearchEngine').value===arguments[0] && !document.querySelector('#zenMcpSearchTest').disabled".replace('arguments[0]', json.dumps(self.engine_id)))
+            self.type('#zenMcpSearchQuery', 'cable')
+            self.click('#zenMcpSearchTest')
+            preview = self.wait_content("const n=document.querySelector('#zenMcpSearchOutput');return n.textContent.includes('\"status\": \"ready\"') && n.textContent")
+            assert json.loads(preview)['status'] == 'ready'
+            self.type('#zenMcpSearchTransform', "rows => rows.map(row => ({...row,title:row.title+' UI'}))")
+            self.click('#zenMcpSearchSave')
+            self.wait_content("return !document.querySelector('#zenMcpSearchTest').disabled")
+            self.click('#zenMcpSearchTest')
+            self.wait_content("return document.querySelector('#zenMcpSearchOutput').textContent.includes(' UI') && !document.querySelector('#zenMcpSearchTest').disabled")
+            self.click('#zenMcpSearchReset')
+            self.wait_content("return document.querySelector('#zenMcpSearchTransform').value==='' && !document.querySelector('#zenMcpSearchTest').disabled")
+            saved = self.chrome("const {ZenMcpSearchSettings:s}=ChromeUtils.importESModule('resource:///modules/zen/mcp/ZenMcpSearchSettings.sys.mjs');return await s.get(arguments[0]);", [self.engine_id])
+            assert saved is None, saved
+            self.record('native-search-settings-save-test-reset', result='pass')
+        finally:
+            self.call('zen_tab', {'action': 'close', 'tabId': pref_id})
+        self.fixture_config(origin)
+
+    def run(self):
+        identity = self.bridge.verified()
+        expected = self.source_sha or subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=self.repo, capture_output=True, text=True, check=True).stdout.strip()
+        assert identity['source_sha'] == expected, 'Build/package/run current committed source first'
+        server = ThreadingHTTPServer(('127.0.0.1', 0), Fixture)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        origin = 'http://127.0.0.1:' + str(server.server_port)
+        marker = 'search-probe-' + uuid.uuid4().hex
+        try:
+            grant = self.chrome("""
+              const win=Services.wm.getMostRecentWindow('navigator:browser');
+              const {ZenMcpService:s}=ChromeUtils.importESModule('resource:///modules/zen/mcp/ZenMcpService.sys.mjs');
+              const {SearchService}=ChromeUtils.importESModule('moz-src:///toolkit/components/search/SearchService.sys.mjs');
+              await s.init(); const wasEnabled=s.getStatus().enabled;
+              if(!wasEnabled) await s.setEnabled(true);
+              const engine=await SearchService.addUserEngine({name:arguments[1],url:arguments[0]+'/?q={searchTerms}'});
+              const grant=await s.addClient(arguments[1]);
+              win.__zenSearchProbe={service:s,wasEnabled,engineIds:[engine.id],grantId:grant.client.id,original:win.gBrowser.selectedTab};
+              return {token:grant.token,endpoint:grant.endpoint,engineId:engine.id};
+            """, [origin, marker])
+            self.token, self.endpoint, self.engine_id = grant['token'], grant['endpoint'], grant['engineId']
+            self.rpc('initialize', {'protocolVersion': '2025-11-25', 'capabilities': {}, 'clientInfo': {'name': marker, 'version': '1'}})
+            self.rpc('notifications/initialized', {}, notify=True)
+            state = self.rpc('tools/call', {'name': 'zen_browser_state', 'arguments': {}})['structuredContent']
+            assert state['kind'] == 'playground' and state['processId'] == identity['pid'], state
+            assert state['build']['sourceURL'].endswith(expected), state['build']
+            self.instance, self.window = state['instanceId'], state['windows'][0]['windowId']
+            names = [tool['name'] for tool in self.rpc('tools/list', {})['tools']]
+            assert 'zen_search' in names and 'zen_search_engines' in names
+            self.fixture_config(origin)
+            first = self.start('cable')
+            assert first.get('status') == 'ready' and len(first['items']) == 2, first
+            assert first['pagination']['totalPages'] == 2 and first['pagination']['totalResults'] == 4, first
+            assert self.call('zen_browser_state')['windows'][0]['activeTabId'] == state['windows'][0]['activeTabId']
+            second = self.call('zen_search', {'action': 'next', 'searchId': first['searchId']})
+            assert second.get('pagination', {}).get('currentPage') == 2, second
+            assert first['items'][0]['url'] != second['items'][0]['url'], second
+            previous = self.call('zen_search', {'action': 'previous', 'searchId': first['searchId']})
+            assert previous['pagination']['currentPage'] == 1, previous
+            numbered = self.call('zen_search', {'action': 'page', 'searchId': first['searchId'], 'page': 2})
+            assert numbered['pagination']['currentPage'] == 2, numbered
+            self.close_search(first)
+            self.record('native-search-pagination-focus', result='pass', totalPages=2)
+            for query, code in [('empty', None), ('broken', 'search_adapter_broken'), ('challenge', 'search_challenge'), ('login', 'search_login_required'), ('slow', 'search_timeout')]:
+                value = self.start(query, timeoutMs=1200)
+                if code:
+                    assert value.get('error', {}).get('code') == code, value
+                else:
+                    assert value['status'] == 'empty' and value['items'] == [], value
+                self.close_search(value)
+            delayed = self.start('delayed')
+            assert delayed.get('status') == 'ready' and len(delayed['items']) == 2, delayed
+            self.close_search(delayed)
+            self.record('semantic-errors-empty-delayed-readiness', result='pass')
+            self.fixture_config(origin, "rows => rows.map(row => ({...row,title:row.title+' transformed'}))")
+            transformed = self.start('cable')
+            assert transformed.get('items', [{}])[0].get('title', '').endswith(' transformed'), transformed
+            self.close_search(transformed)
+            for transform in ['rows => {while(true){}}', 'rows => import("' + origin + '/leak")', "rows => {if(typeof fetch!=='undefined'||typeof Components!=='undefined'||typeof indexedDB!=='undefined'||typeof ({}).constructor.constructor!=='undefined')throw Error('capability');return rows}"]:
+                self.fixture_config(origin, transform)
+                value = self.start('cable')
+                if 'while' in transform or 'import(' in transform:
+                    assert value.get('error', {}).get('code') == 'search_adapter_broken', value
+                else:
+                    assert value.get('status') == 'ready', value
+                self.close_search(value)
+            assert Fixture.leaks == 0
+            self.record('native-transform-isolation-timeout-imports', result='pass', unexpectedRequests=Fixture.leaks)
+            self.fixture_config(origin)
+            self.check_settings_ui(marker, origin)
+            if self.live:
+                specs = [('Amazon', 'https://www.amazon.co.jp/s?k={searchTerms}', ['usb c cable', 'ノート']),
+                         ('Mercari', 'https://jp.mercari.com/search?keyword={searchTerms}', ['usb c cable', 'ノート']),
+                         ('DuckDuckGo', 'https://duckduckgo.com/?q={searchTerms}', ['Firefox browser', '日本語']),
+                         ('Google', 'https://www.google.com/search?q={searchTerms}', ['Firefox browser', '日本語']),
+                         ('GitHub', 'https://github.com/search?type=repositories&q={searchTerms}', ['mozilla', 'firefox'])]
+                for label, url, queries in specs:
+                    engine = self.chrome("""
+                      const {SearchService}=ChromeUtils.importESModule('moz-src:///toolkit/components/search/SearchService.sys.mjs');
+                      const e=await SearchService.addUserEngine({name:arguments[0],url:arguments[1]});
+                      Services.wm.getMostRecentWindow('navigator:browser').__zenSearchProbe.engineIds.push(e.id);return e.id;
+                    """, [marker + '-' + label, url])
+                    for index, query in enumerate(queries):
+                        value = self.start(query, engine=engine, timeoutMs=20000)
+                        passed = value.get('status') == 'ready' and bool(value.get('items'))
+                        self.record('live-' + label, result='pass' if passed else 'failed', count=len(value.get('items', [])), error=value.get('error', {}).get('code'), next=bool(value.get('pagination', {}).get('next')))
+                        if passed and index == 0 and value.get('pagination', {}).get('next'):
+                            next_value = self.call('zen_search', {'action': 'next', 'searchId': value['searchId'], 'timeoutMs': 20000})
+                            next_ok = next_value.get('status') == 'ready' and bool(next_value.get('items'))
+                            if value.get('pagination', {}).get('mode') == 'append' and next_ok:
+                                next_ok = not ({item['url'] for item in value['items']} & {item['url'] for item in next_value['items']})
+                            self.record('live-next-' + label, result='pass' if next_ok else 'failed', count=len(next_value.get('items', [])), error=next_value.get('error', {}).get('code'))
+                        self.close_search(value)
+            self.record('cleanup', result='pass')
+        finally:
+            try:
+                if self.token:
+                    for search_id in set(self.searches):
+                        try:
+                            self.call('zen_search', {'action': 'close', 'searchId': search_id})
+                        except Exception:
+                            pass
+                self.chrome("""
+                  const win=Services.wm.getMostRecentWindow('navigator:browser');const p=win.__zenSearchProbe;
+                  if(!p)return true;
+                  const {SearchService}=ChromeUtils.importESModule('moz-src:///toolkit/components/search/SearchService.sys.mjs');
+                  const {ZenMcpSearchSettings}=ChromeUtils.importESModule('resource:///modules/zen/mcp/ZenMcpSearchSettings.sys.mjs');
+                  for(const id of p.engineIds){await ZenMcpSearchSettings.remove(id);const e=SearchService.getEngineById(id);if(e)await SearchService.removeEngine(e);}
+                  await p.service.revokeClient(p.grantId);if(!p.wasEnabled)await p.service.setEnabled(false);
+                  if(p.original?.isConnected)win.gBrowser.selectedTab=p.original;delete win.__zenSearchProbe;return true;
+                """)
+            finally:
+                server.shutdown()
+                self.bridge.close()
+                self.output.parent.mkdir(parents=True, exist_ok=True)
+                self.output.write_text(json.dumps({'sourceSha': expected, 'platform': 'macOS ARM64', 'results': self.results}, indent=2) + '\n')
+        assert not any(item.get('result') == 'failed' for item in self.results), 'A live engine failed; inspect native receipt'
+        print('SEARCH NATIVE CHECKS PASSED', flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--repo', type=Path, default=Path(__file__).resolve().parents[2])
+    parser.add_argument('--output', type=Path)
+    parser.add_argument('--live-sites', action='store_true')
+    parser.add_argument('--sha', help='Explicit packaged source SHA when only tests/docs advanced HEAD')
+    args = parser.parse_args()
+    Probe(args.repo, args.output or args.repo / '.zen-local/search-api/native.json', args.live_sites, args.sha).run()
+
+
+if __name__ == '__main__':
+    main()
