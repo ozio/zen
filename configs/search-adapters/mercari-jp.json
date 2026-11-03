@@ -1,0 +1,4 @@
+{
+  "enabled": true,
+  "transformSource": "rows => rows.map(row => ({...row,title:row.title.replace(/^Thumbnail of /, \"\").replace(/のサムネイル$/, \"\")}))"
+}

@@ -214,11 +214,20 @@ function discoveredPages({ paging, roots, query, win, budget, adapter, url }) {
  * @param {Window} win Explicit actor content window.
  * @param {object} definition Validated adapter descriptor.
  * @param {number} limit Maximum returned records, independently of stability sampling.
+ * @param {number} offset Rendered result rows consumed by earlier bounded windows.
  */
-export function snapshotSearchDocument(win, definition, limit = 50) {
+export function snapshotSearchDocument(
+  win,
+  definition,
+  limit = 50,
+  offset = 0,
+) {
   const adapter = validateSearchAdapter(definition);
   if (!Number.isInteger(limit) || limit < 1 || limit > LIMITS.items) {
     broken("Search extraction limit must be from 1 to 100");
+  }
+  if (!Number.isSafeInteger(offset) || offset < 0 || offset > 10000) {
+    broken("Search extraction offset must be from 0 to 10000");
   }
   const doc = win.document;
   const url = doc.documentURI;
@@ -283,7 +292,7 @@ export function snapshotSearchDocument(win, definition, limit = 50) {
     }
     return "";
   };
-  const control = (selectors) => {
+  const control = (selectors, action) => {
     for (const selector of list(selectors)) {
       for (const root of roots) {
         for (const node of query(root, selector)) {
@@ -308,7 +317,7 @@ export function snapshotSearchDocument(win, definition, limit = 50) {
           ) {
             continue;
           }
-          return { selector, href };
+          return { selector, href, ...(action ? { action } : {}) };
         }
       }
     }
@@ -320,8 +329,8 @@ export function snapshotSearchDocument(win, definition, limit = 50) {
     currentPage: number(first(paging.currentPage)?.node, budget),
     totalPages: number(first(paging.totalPages)?.node, budget),
     totalResults: number(first(paging.totalResults)?.node, budget),
-    next: control(paging.next),
-    previous: control(paging.previous),
+    next: control(paging.next, paging.nextAction),
+    previous: control(paging.previous, paging.previousAction),
     pages: discoveredPages({ paging, roots, query, win, budget, adapter, url }),
   };
   let state = "loading";
@@ -341,6 +350,9 @@ export function snapshotSearchDocument(win, definition, limit = 50) {
         }
         seenRows.add(row);
         matchedRows++;
+        if (matchedRows <= offset) {
+          continue;
+        }
         if (items.length === LIMITS.items) {
           truncated = true;
           continue;
@@ -374,6 +386,10 @@ export function snapshotSearchDocument(win, definition, limit = 50) {
       })
     ) {
       state = "empty";
+    } else if (offset && matchedRows && offset >= matchedRows) {
+      // A More action may still be fetching its next window. Existing rows
+      // are evidence of a valid adapter, not a broken layout or empty search.
+      state = "loading";
     } else if (matchedRows || doc.readyState === "complete") {
       state = "broken";
     }
@@ -389,7 +405,17 @@ export function snapshotSearchDocument(win, definition, limit = 50) {
     items: items.slice(0, limit),
     pagination,
     matchedRows,
+    offset,
+    nextOffset: offset + Math.min(items.length, limit),
+    hasMoreRows: matchedRows > offset + Math.min(items.length, limit),
     truncated: truncated || items.length > limit,
-    signature: signature({ url, state, items, pagination, matchedRows }),
+    signature: signature({
+      url,
+      state,
+      items,
+      pagination,
+      matchedRows,
+      offset,
+    }),
   };
 }

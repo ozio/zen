@@ -51,8 +51,9 @@ class Fixture(BaseHTTPRequestHandler):
         special = {'empty': '<p class="empty">No results</p>',
                    'broken': '', 'challenge': '<p class="challenge">Challenge</p>',
                    'login': '<form class="login"><input type="password"></form>', 'slow': '<p class="loading">Loading</p>'}
+        numbers = range(1, 151) if query == 'many' else range(page * 2 - 1, page * 2 + 1)
         rows = ''.join('<article><a class="title" href="/item/%d">%s %d</a><span class="price">JPY 1200</span></article>' %
-                       (n, html.escape(query), n) for n in range(page * 2 - 1, page * 2 + 1))
+                       (n, html.escape(query), n) for n in numbers)
         content = special.get(query, rows)
         if query == 'redirect':
             content = '<script>location.replace("/?q=redirect&trace=site")</script>'
@@ -60,7 +61,7 @@ class Fixture(BaseHTTPRequestHandler):
             content = '<p class="loading">Loading</p><script>setTimeout(()=>{document.querySelector(".results").innerHTML=' + json.dumps(rows) + '},500)</script>'
         next_link = '<a class="next" href="/?%s">Next</a>' % html.escape(urlencode({'q': query, 'page': 2})) if page == 1 else ''
         previous = '<a class="previous" href="/?%s">Previous</a>' % html.escape(urlencode({'q': query, 'page': 1})) if page == 2 else ''
-        if query == 'empty':
+        if query in ('empty', 'many'):
             next_link = previous = ''
         body = ('<!doctype html><meta charset="utf-8"><title>Search fixture</title>'
                 '<main class="results">%s</main><nav>%s%s<a class="page" href="/?%s">2</a></nav>'
@@ -132,14 +133,14 @@ class Probe:
         self.results.append(entry)
         print(json.dumps(entry), flush=True)
 
-    def fixture_config(self, origin, transform=None, engine_id=None):
+    def fixture_config(self, origin, transform=None, engine_id=None, mode="replace"):
         descriptor = {'id': 'synthetic-search', 'name': 'Synthetic search', 'version': 1,
                       'origins': [origin], 'paths': ['/'], 'rows': 'article',
                       'fields': {'title': {'selector': 'a.title'}, 'url': {'selector': 'a.title', 'attribute': 'href'},
                                  'priceText': {'selector': '.price'}},
                       'ready': '.results', 'empty': '.empty', 'emptyText': 'No results',
                       'challenge': '.challenge', 'login': '.login', 'loading': '.loading',
-                      'pagination': {'next': '.next', 'previous': '.previous', 'pages': '.page',
+                      'pagination': {'mode': mode, 'next': '.next', 'previous': '.previous', 'pages': '.page',
                                      'currentPage': '.current', 'totalPages': '.total-pages', 'totalResults': '.total-results'}}
         config = {'enabled': True, 'adapter': descriptor}
         if transform:
@@ -265,6 +266,25 @@ class Probe:
             assert numbered['pagination']['currentPage'] == 2, numbered
             self.close_search(first)
             self.record('native-search-pagination-focus', result='pass', totalPages=2)
+            self.fixture_config(origin, mode='append')
+            many = self.start('many', limit=20)
+            current = many
+            delivered = []
+            batches = []
+            while True:
+                assert current.get('status') == 'ready', current
+                delivered.extend(item['id'] for item in current['items'])
+                batches.append(len(current['items']))
+                if not current['pagination']['next']:
+                    break
+                assert len(batches) <= 8, batches
+                current = self.call('zen_search', {'action': 'next', 'searchId': many['searchId'], 'limit': 20})
+            assert len(delivered) == len(set(delivered)) == 150, batches
+            assert batches == [20] * 7 + [10], batches
+            self.close_search(many)
+            self.fixture_config(origin)
+            self.record('native-append-window-buffer', result='pass', records=150, batches=batches)
+
             seed = self.start('seed'); self.close_search(seed)
             cookie = self.start('cookie'); self.close_search(cookie)
             assert Fixture.saw_strict_cookie, 'Native engine navigation dropped SameSite=Strict authentication cookie'

@@ -236,6 +236,8 @@ const TOP_KEYS = new Set([
   "pagination",
 ]);
 const PAGINATION_KEYS = new Set([
+  "nextAction",
+  "previousAction",
   "next",
   "previous",
   "currentPage",
@@ -463,6 +465,12 @@ export function validateSearchAdapter(value) {
           "Pagination mode must be append or replace",
         );
         result.pagination.mode = property.value;
+      } else if (key === "nextAction" || key === "previousAction") {
+        assertData(
+          ["click", "navigate"].includes(property.value),
+          "Pager action must be click or navigate",
+        );
+        result.pagination[key] = property.value;
       } else {
         result.pagination[key] = selectors(property.value, `Pagination ${key}`);
       }
@@ -595,6 +603,10 @@ function price(value, baseURL) {
   ) {
     amount = null;
   }
+  // Ranges, old/new prices and installment figures are not one exact price.
+  if ((text.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).length !== 1) {
+    amount = null;
+  }
   return { text, amount, currency };
 }
 
@@ -643,7 +655,9 @@ export function normalizeSearchItems(items, baseURL, limit = 50) {
         url = `https://www.amazon.co.jp/dp/${asin}`;
       }
     }
-    const key = url;
+    const image = httpURL(read("image"), base.href);
+    const type = read("type") === "image" ? "image" : null;
+    const key = type === "image" ? image || id || url : url;
     if (seen.has(key)) {
       continue;
     }
@@ -652,7 +666,7 @@ export function normalizeSearchItems(items, baseURL, limit = 50) {
     const entry = {
       id: id || url,
       position: result.length + 1,
-      type: priceText ? "product" : "web",
+      type: type || (priceText ? "product" : "web"),
       title,
       url,
     };
@@ -666,7 +680,6 @@ export function normalizeSearchItems(items, baseURL, limit = 50) {
       entry.price = price(priceText, base.href);
       entry.priceText = priceText;
     }
-    const image = httpURL(read("image"), base.href);
     if (image) {
       entry.image = image;
     }

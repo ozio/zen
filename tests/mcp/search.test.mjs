@@ -188,12 +188,25 @@ function harness(options = {}) {
     pageTools: {
       async query(id, frame, command, _args) {
         assert.equal(command, "searchSnapshot");
-        options.onCollect?.(state);
+        options.onCollect?.(state, _args);
+        const offset = options.pagedWindow ? (_args.offset ?? 0) : 0;
+        const items = options.pagedWindow
+          ? state.items.slice(offset, offset + 100)
+          : state.items;
         return {
           documentId: options.sameDocument ? "same-doc" : `doc-${revision}`,
-          signature: `signature-${revision}`,
+          signature: `signature-${revision}${options.pagedWindow ? `-${offset}` : ""}`,
           url: tabs.get(id).linkedBrowser.currentURI.spec,
-          items: structuredClone(state.items),
+          items: structuredClone(items),
+          ...(options.pagedWindow
+            ? {
+                offset,
+                matchedRows: state.items.length,
+                nextOffset: offset + items.length,
+                hasMoreRows: state.items.length > offset + items.length,
+                truncated: state.items.length > offset + items.length,
+              }
+            : {}),
           state: state.state,
           pagination: structuredClone(state.pagination),
         };
@@ -208,6 +221,12 @@ function harness(options = {}) {
             href: "https://www.amazon.co.jp/s?k=cable",
             selector: ".previous",
           };
+          if (options.navigationReadError) {
+            throw Object.assign(
+              new Error("Document changed after navigation"),
+              { code: options.navigationReadError },
+            );
+          }
         } else if (toolName === "zen_page_snapshot") {
           return {
             documentId: options.sameDocument ? "same-doc" : `doc-${revision}`,
@@ -753,4 +772,167 @@ test("selecting then leaving a search tab permanently transfers ownership", asyn
   h.win.gBrowser.tabContainer.dispatchEvent(selected);
   assert.equal((await h.call("close", value.searchId)).closed, false);
   assert.equal(h.tabs.size, 1);
+});
+
+const batchRows = (from, rowCount, image = false) =>
+  Array.from({ length: rowCount }, (_, index) => ({
+    id: String(from + index),
+    title: `Result ${from + index}`,
+    url: image
+      ? "https://example.com/gallery"
+      : `https://example.com/item/${from + index}`,
+    ...(image
+      ? {
+          type: "image",
+          image: `https://example.com/photo/${from + index}.jpg`,
+        }
+      : {}),
+  }));
+const appendPager = {
+  mode: "append",
+  currentPage: null,
+  totalPages: null,
+  totalResults: null,
+  next: null,
+  previous: null,
+  pages: [],
+};
+
+test("append cursors deliver every loaded row past 100 in bounded caller-sized batches", async () => {
+  const h = harness({
+    sameDocument: true,
+    pagedWindow: true,
+    state: { items: batchRows(0, 260), pagination: appendPager },
+  });
+  let v = await h.start({ limit: 20 });
+  const all = [];
+  for (let n = 0; n < 13; n++) {
+    assert.equal(v.status, "ready");
+    assert.equal(v.items.length, 20);
+    all.push(...v.items.map((i) => i.id));
+    if (n < 12) {
+      v = await h.call("next", v.searchId, { limit: 20 });
+    }
+  }
+  assert.equal(new Set(all).size, 260);
+  assert.deepEqual(
+    all,
+    Array.from({ length: 260 }, (_, i) => String(i)),
+  );
+  assert.equal(v.pagination.next, null);
+  assert.equal(
+    h.calls.filter(
+      (c) => c.name === "zen_page_action" || c.name === "zen_page_navigate",
+    ).length,
+    0,
+  );
+  assert.equal(
+    errorData(await h.call("next", v.searchId)).code,
+    "search_page_unavailable",
+  );
+  h.provider.destroy();
+});
+
+test("cached append rows drain before one actual More click, including image records sharing a page", async () => {
+  let clicks = 0;
+  const h = harness({
+    sameDocument: true,
+    pagedWindow: true,
+    state: {
+      items: batchRows(0, 40, true),
+      pagination: { ...appendPager, next: { selector: ".more", href: null } },
+    },
+    onClick: (state) => {
+      clicks++;
+      state.items.push(...batchRows(40, 120, true));
+      state.pagination.next = null;
+    },
+  });
+  let v = await h.start({ limit: 20 });
+  const ids = [...v.items.map((i) => i.id)];
+  v = await h.call("next", v.searchId, { limit: 20 });
+  ids.push(...v.items.map((i) => i.id));
+  assert.equal(clicks, 0);
+  while (v.pagination.next) {
+    v = await h.call("next", v.searchId, { limit: 20 });
+    assert.equal(v.status, "ready");
+    ids.push(...v.items.map((i) => i.id));
+  }
+  assert.equal(clicks, 1);
+  assert.equal(ids.length, 160);
+  assert.equal(new Set(ids).size, 160);
+  h.provider.destroy();
+});
+
+test("a post-navigation actor race is observed without sending a second navigation", async () => {
+  for (const code of [
+    "target_changed",
+    "stale_document",
+    "operation_timeout",
+  ]) {
+    const h = harness({ navigationReadError: code });
+    const first = await h.start();
+    const next = await h.call("next", first.searchId);
+    assert.equal(next.status, "ready");
+    assert.equal(next.pagination.currentPage, 2);
+    assert.equal(
+      h.calls.filter((c) => c.name === "zen_page_navigate").length,
+      1,
+    );
+    h.provider.destroy();
+  }
+});
+
+test("a timed-out read can recover inside the search budget without retrying a mutation", async () => {
+  let queries = 0;
+  const h = harness({
+    onCollect: () => {
+      if (queries++ === 0) {
+        throw Object.assign(new Error("Old actor timed out"), {
+          code: "operation_timeout",
+        });
+      }
+    },
+  });
+  const first = await h.start();
+  assert.equal(first.status, "ready");
+  assert.equal(h.calls.filter((c) => c.load).length, 1);
+  h.provider.destroy();
+});
+
+test("an anchor marked click uses one trusted action instead of losing its page handler", async () => {
+  const h = harness({
+    state: {
+      pagination: {
+        ...appendPager,
+        mode: "replace",
+        next: {
+          selector: "a.more",
+          href: "https://www.amazon.co.jp/s?k=cable&page=2",
+          action: "click",
+        },
+      },
+    },
+  });
+  const first = await h.start();
+  const next = await h.call("next", first.searchId);
+  assert.equal(next.status, "ready");
+  assert.equal(h.calls.filter((c) => c.name === "zen_page_action").length, 1);
+  assert.equal(h.calls.filter((c) => c.name === "zen_page_navigate").length, 0);
+  h.provider.destroy();
+});
+
+test("a user takeover refuses buffered results too and preserves the tab", async () => {
+  const h = harness({
+    sameDocument: true,
+    pagedWindow: true,
+    state: { items: batchRows(0, 40), pagination: appendPager },
+  });
+  const first = await h.start({ limit: 20 });
+  h.win.gBrowser.selectedTab = h.tabs.get(first.tabId);
+  assert.equal(
+    errorData(await h.call("next", first.searchId)).code,
+    "search_target_changed",
+  );
+  assert.equal((await h.call("close", first.searchId)).closed, false);
 });

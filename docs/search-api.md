@@ -32,7 +32,8 @@ searches can appear in browser and website history.
 A response contains `searchId`, `engineId`, adapter identity/version, `tabId`,
 `pageUrl`, `capturedAt`, `expiresAt`, `status`, `items`, `pagination` and `partial`.
 Items have `id`, `position`, `type`, `title`, `url` and optional snippet, image,
-rating, sponsored flag and price. Prices retain their original text and use a
+rating, sponsored flag and price. Image results use `type: "image"`, a source/detail
+`url` and an HTTP(S) `image` URL; different images on one source page remain distinct. Prices retain their original text and use a
 normalized amount/currency only when unambiguous.
 
 A search session retains its own background tab for three minutes after the
@@ -52,7 +53,13 @@ POST forms or SPA buttons, all of which must keep their actual navigation path.
 cannot be read. The largest visible page number is not treated as the total.
 `batchNumber` is the session's internal sequential batch, distinct from a page
 number reported by the site. DuckDuckGo's “More results” appends a batch and
-returns new URL-deduplicated records; it does not invent numbered back links.
+returns new deduplicated records; it does not invent numbered back links.
+Append sessions first drain the unreturned records from their current bounded
+window. `pagination.next.kind: "buffer"` means more already-loaded results are
+available through `zen_search` without a click or network navigation. After a
+window is consumed, the actor scans the next window of at most 100 cards. Only
+after loaded rows are drained does the provider activate the observed More control.
+At most 10,000 rendered rows are scanned in one session; DOM/query limits still apply.
 
 The collector is bounded to 100 rendered cards per snapshot. `limit` caps the
 returned items, from 1 to 100. `partial` identifies a truncated snapshot or
@@ -110,12 +117,29 @@ semantic states. Optional `emptyText` is a literal phrase or list, with
 case/NFKC-insensitive matching, not executable code or a regular expression.
 `pagination` supplies `next`, `previous`, `pages`, `currentPage`, `totalPages`,
 `totalResults` selectors and optional `mode: "append"` (default `"replace"`).
+`nextAction` and `previousAction` may be `"click"` to retain a site anchor's JS
+handler even when it also has an href; the default follows its observed URL.
 Exact origin and path boundaries apply to both extraction and pagination.
 
 User overrides are versioned JSON in `zen.mcp.search.adapters`; missing entries
 use current built-ins. Overrides are not overwritten on browser updates. The
 editor currently provides English/Russian text. It is a personal-fork feature;
 no upstream publication is part of this work.
+
+## Personal presets
+
+Reusable local settings are in `configs/search-adapters/`: Google Images,
+Yandex Images and eBay, plus a Mercari title cleanup transformation. Their
+initial URLs remain exclusively in native Search settings. Google Images uses
+its real More handler, including result blocks appended outside `#search`;
+Yandex uses its actual Show more button. Images are a stream of batches, not
+invented numbered pages. eBay follows observed numbered/previous/next links;
+approximate result counts and price ranges remain unknown as exact numbers.
+
+These are editable per-engine settings; resetting an engine removes its local
+preset. Reapply the corresponding JSON to restore it. Google exposes thumbnail
+URLs in result cards; Yandex also includes an original image URL in its observed
+detail link. No hidden network endpoint or extra page script is executed.
 
 ## JavaScript boundary
 

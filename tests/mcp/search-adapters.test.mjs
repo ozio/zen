@@ -637,3 +637,107 @@ test("Mercari cards extract the visible product image alternative as their title
     "https://jp.mercari.com/item/m12345",
   );
 });
+
+test("image records keep distinct pictures from one source page and merge duplicate images", () => {
+  const result = normalizeSearchItems(
+    [
+      {
+        type: "image",
+        id: "a",
+        title: "First photo",
+        url: "/gallery",
+        image: "/first.jpg",
+      },
+      {
+        type: "image",
+        id: "b",
+        title: "Second photo",
+        url: "/gallery",
+        image: "/second.jpg",
+      },
+      {
+        type: "image",
+        id: "c",
+        title: "Same photo elsewhere",
+        url: "/other",
+        image: "/first.jpg",
+      },
+    ],
+    "https://images.example/search",
+  );
+  assert.equal(result.length, 2);
+  assert.ok(result.every((i) => i.type === "image"));
+});
+
+test("price ranges and old/new price combinations retain text without claiming one amount", () => {
+  for (const priceText of [
+    "JPY 457 to JPY 1,142",
+    "JPY 457 JPY 1,730",
+    "USD 1.00–2.00",
+  ]) {
+    const [record] = normalizeSearchItems(
+      [{ title: "Cable", url: "/item", priceText }],
+      "https://www.ebay.com/sch/i.html",
+    );
+    assert.equal(record.price.amount, null);
+    assert.equal(record.price.text, priceText);
+  }
+});
+
+test("collector windows scan later rendered rows without increasing the 100-card extraction budget", () => {
+  const rows = Array.from({ length: 230 }, (_, i) => row(String(i)));
+  const win = fixtureWindow(rows);
+  const first = snapshotSearchDocument(win, adapter(), 100, 0),
+    second = snapshotSearchDocument(win, adapter(), 100, 100),
+    last = snapshotSearchDocument(win, adapter(), 100, 200);
+  assert.deepEqual(
+    [first.items.length, second.items.length, last.items.length],
+    [100, 100, 30],
+  );
+  assert.equal(second.items[0].id, "100");
+  assert.equal(last.nextOffset, 230);
+  assert.equal(last.hasMoreRows, false);
+  assert.equal(first.matchedRows, 230);
+  assert.throws(
+    () => snapshotSearchDocument(win, adapter(), 100, 10001),
+    /offset/,
+  );
+});
+
+test("a real anchor can explicitly retain its click-driven pagination behavior", () => {
+  const definition = adapter({
+    pagination: { next: "#next", nextAction: "click" },
+  });
+  const win = fixtureWindow([row()], {
+    "#next": new FakeElement("a", "More", { href: "/search?page=2" }),
+  });
+  const snap = snapshotSearchDocument(win, definition);
+  assert.equal(snap.pagination.next.action, "click");
+  assert.equal(
+    snap.pagination.next.href,
+    "https://search.example/search?page=2",
+  );
+  assert.throws(
+    () =>
+      validateSearchAdapter(adapter({ pagination: { nextAction: "eval" } })),
+    /action/,
+  );
+});
+
+test("personal image and marketplace presets validate without a second search URL template", async () => {
+  for (const presetName of ["google-images", "yandex-images", "ebay"]) {
+    const preset = JSON.parse(
+      await readFile(
+        new URL(
+          `../../configs/search-adapters/${presetName}.json`,
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
+    const validated = validateSearchAdapter(preset.adapter);
+    assert.equal(validated.id, presetName);
+    assert.equal(preset.enabled, true);
+    assert.equal(typeof preset.transformSource, "string");
+  }
+});

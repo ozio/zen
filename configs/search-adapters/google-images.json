@@ -1,0 +1,47 @@
+{
+  "enabled": true,
+  "adapter": {
+    "id": "google-images",
+    "name": "Google Images",
+    "version": 1,
+    "origins": [
+      "https://images.google.com",
+      "https://www.google.com",
+      "https://google.com",
+      "https://www.google.co.jp",
+      "https://consent.google.com"
+    ],
+    "paths": [
+      "/search",
+      "/sorry",
+      "/consent"
+    ],
+    "rows": ".N54PNb:has(div[jsname=\"G3m5s\"] img[alt])",
+    "fields": {
+      "id": {
+        "selector": "div[jsname=\"G3m5s\"]",
+        "attribute": "id"
+      },
+      "title": {
+        "selector": "div[jsname=\"G3m5s\"] img[alt]",
+        "attribute": "alt"
+      },
+      "url": {
+        "selector": "a.LGWUSd[href]",
+        "attribute": "href"
+      },
+      "image": {
+        "selector": "div[jsname=\"G3m5s\"] img[alt]",
+        "attribute": "src"
+      }
+    },
+    "ready": "#search",
+    "challenge": "#captcha-form,.g-recaptcha,form[action*=\"/sorry/\"]",
+    "pagination": {
+      "mode": "append",
+      "next": "a.Cvi2yd[href]",
+      "nextAction": "click"
+    }
+  },
+  "transformSource": "rows => rows.map(row => ({...row,type:\"image\"}))"
+}

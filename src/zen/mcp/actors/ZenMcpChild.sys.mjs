@@ -140,6 +140,7 @@ export class ZenMcpChild extends JSWindowActorChild {
               win,
               validateSearchAdapter(args.adapter),
               args.limit,
+              args.offset,
             ),
           };
         } catch (error) {

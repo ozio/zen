@@ -64,6 +64,33 @@ function fail(code, message) {
 function ownerWindow(tab) {
   return tab.ownerGlobal ?? tab.documentGlobal;
 }
+function tabTakenOver(session) {
+  return (
+    session.takenOver ||
+    ownerWindow(session.tab)?.gBrowser.selectedTab === session.tab ||
+    session.tab.pinned ||
+    session.tab.hasAttribute("zen-essential")
+  );
+}
+function awaitingDocument(tab, url) {
+  const documentURL =
+    tab.linkedBrowser?.browsingContext?.currentWindowGlobal?.documentURI?.spec;
+  return (
+    !url ||
+    url === "about:blank" ||
+    documentURL === "about:blank" ||
+    (documentURL && documentURL !== url)
+  );
+}
+function searchErrorCode(error) {
+  if (error.code === "operation_timeout") {
+    return "search_timeout";
+  }
+  if (error.code === "target_changed") {
+    return "search_target_changed";
+  }
+  return typeof error.code === "string" ? error.code : "search_failed";
+}
 function aborted(signal) {
   requireValue(!signal?.aborted, "cancelled", "Search was cancelled");
 }
@@ -330,6 +357,9 @@ export class ZenMcpSearchTools {
       seenPages: new Map(),
       seenItems: new Set(),
       lastActionUncertain: false,
+      captureOffset: 0,
+      processedOffset: 0,
+      pendingItems: [],
     };
     this.sessions.set(session.id, session);
     const tabContainer = ownerWindow(tab)?.gBrowser.tabContainer;
@@ -359,12 +389,38 @@ export class ZenMcpSearchTools {
       "The preceding navigation had an uncertain outcome; inspect the tab or start a new search before continuing",
     );
     const current = await this.collect(session, client, signal, limit);
+    const append = current.pagination?.mode === "append";
+    const identities = (snapshot) =>
+      snapshot.items.map((item) => [item.id, item.title, item.url]);
+    const previousItems = identities(session.snapshot);
     requireValue(
       current.documentId === session.documentId &&
-        current.signature === session.snapshot.signature,
+        (append
+          ? JSON.stringify(
+              identities(current).slice(0, previousItems.length),
+            ) === JSON.stringify(previousItems)
+          : current.signature === session.snapshot.signature),
       "search_target_changed",
       "Search results changed since the previous response; start a new search",
     );
+    if (append && action === "next") {
+      if (session.pendingItems.length) {
+        session.returnPending = true;
+        session.pendingSnapshot = current;
+        session.pageNumber++;
+        return null;
+      }
+      requireValue(
+        session.processedOffset < 10000,
+        "search_result_limit",
+        "This session reached its 10000-row scan budget; refine the query or start another search",
+      );
+      if (current.matchedRows > session.processedOffset) {
+        session.captureOffset = session.processedOffset;
+        session.pageNumber++;
+        return current;
+      }
+    }
     let target;
     if (action === "page") {
       requireValue(
@@ -393,6 +449,9 @@ export class ZenMcpSearchTools {
     if (!target.same) {
       changedFrom = current;
       session.lastActionUncertain = true;
+      if (append) {
+        session.captureOffset = action === "next" ? session.processedOffset : 0;
+      }
       await this.advance(session, target, client, signal);
       session.pageNumber =
         action === "page"
@@ -419,8 +478,10 @@ export class ZenMcpSearchTools {
       number: session.pageNumber,
       href: snapshot.url,
     });
-    let items = snapshot.items;
-    if (session.transformSource) {
+    const returningPending = session.returnPending;
+    session.returnPending = false;
+    let items = returningPending ? session.pendingItems : snapshot.items;
+    if (session.transformSource && !returningPending) {
       items = await this.transform(items, session.transformSource, signal);
     }
     this.assertTarget(session);
@@ -431,19 +492,32 @@ export class ZenMcpSearchTools {
       "The adapter matched rows but extracted no valid titles/URLs; repair its field selectors in Search settings",
     );
     if (snapshot.pagination?.mode === "append") {
-      const fresh = items.filter((item) => !session.seenItems.has(item.url));
+      const itemKey = (item) =>
+        item.type === "image" ? item.image || item.id || item.url : item.url;
+      const fresh = items.filter(
+        (item) => !session.seenItems.has(itemKey(item)),
+      );
       requireValue(
-        !changedFrom || fresh.length || session.transformSource,
+        !changedFrom ||
+          snapshot.documentId !== changedFrom.documentId ||
+          fresh.length ||
+          session.transformSource,
         "search_result_limit",
         "No additional result records fit in this adapter's bounded snapshot; inspect the tab or refine the query",
       );
-      for (const item of items) {
-        session.seenItems.add(item.url);
-      }
       items =
-        changedFrom && snapshot.documentId === changedFrom.documentId
+        returningPending ||
+        (changedFrom && snapshot.documentId === changedFrom.documentId)
           ? fresh
           : items;
+      if (!returningPending) {
+        session.processedOffset =
+          snapshot.nextOffset ?? session.captureOffset + snapshot.items.length;
+      }
+      session.pendingItems = items.slice(limit);
+      for (const item of items.slice(0, limit)) {
+        session.seenItems.add(itemKey(item));
+      }
     }
     const truncated = items.length > limit;
     items = items
@@ -464,6 +538,11 @@ export class ZenMcpSearchTools {
       items,
       pagination: {
         ...snapshot.pagination,
+        ...(snapshot.pagination?.mode === "append" &&
+        (session.pendingItems.length ||
+          snapshot.matchedRows > session.processedOffset)
+          ? { next: { kind: "buffer" } }
+          : {}),
         currentPage: snapshot.pagination?.currentPage ?? null,
         batchNumber: session.pageNumber,
       },
@@ -570,14 +649,17 @@ export class ZenMcpSearchTools {
       }
       aborted(controller.signal);
       stage = "readiness";
-      const snapshot = await this.waitForResults(
-        session,
-        client,
-        controller.signal,
-        limit,
-        Math.max(1, operationDeadline - this.now()),
-        changedFrom,
-      );
+      const snapshot = session.returnPending
+        ? session.pendingSnapshot
+        : await this.waitForResults(
+            session,
+            client,
+            controller.signal,
+            limit,
+            Math.max(1, operationDeadline - this.now()),
+            changedFrom,
+          );
+      session.pendingSnapshot = null;
       stage = "transform";
       return await this.finishResults(
         session,
@@ -614,8 +696,7 @@ export class ZenMcpSearchTools {
       if (error.code === "search_target_changed") {
         session?.navigationCleanup?.();
       }
-      const code =
-        typeof error.code === "string" ? error.code : "search_failed";
+      const code = searchErrorCode(error);
       if (
         session &&
         ["search_adapter_broken", "search_failed"].includes(code)
@@ -767,14 +848,24 @@ export class ZenMcpSearchTools {
   }
 
   async collect(session, client, signal, _limit) {
-    return this.service.pageTools.query(
+    const result = await this.service.pageTools.query(
       session.tabId,
       undefined,
       "searchSnapshot",
-      { adapter: session.adapter, limit: 100 },
+      { adapter: session.adapter, limit: 100, offset: session.captureOffset },
       client,
       signal,
     );
+    if (
+      session.captureOffset &&
+      session.documentId &&
+      result.documentId !== session.documentId
+    ) {
+      session.captureOffset = session.processedOffset = 0;
+      session.pendingItems = [];
+      return this.collect(session, client, signal, _limit);
+    }
+    return result;
   }
 
   async waitForResults(session, client, signal, limit, timeout, changedFrom) {
@@ -784,11 +875,11 @@ export class ZenMcpSearchTools {
       last = null;
     while (this.now() < deadline) {
       aborted(signal);
+      if (tabTakenOver(session)) {
+        this.assertTarget(session);
+      }
       const url = session.tab.linkedBrowser?.currentURI?.spec;
-      const documentURL =
-        session.tab.linkedBrowser?.browsingContext?.currentWindowGlobal
-          ?.documentURI?.spec;
-      if (!url || url === "about:blank" || documentURL === "about:blank") {
+      if (awaitingDocument(session.tab, url)) {
         await pause(this.pollInterval, signal);
         continue;
       }
@@ -826,6 +917,7 @@ export class ZenMcpSearchTools {
             "stale_document",
             "target_changed",
             "tab_unloaded",
+            "operation_timeout",
           ].includes(error.code)
         ) {
           throw error;
@@ -891,7 +983,7 @@ export class ZenMcpSearchTools {
   }
 
   async advance(session, target, client, signal) {
-    if (target.href) {
+    if (target.href && target.action !== "click") {
       requireValue(
         allowedSearchURL(session.adapter, target.href),
         "search_adapter_broken",
@@ -899,17 +991,20 @@ export class ZenMcpSearchTools {
       );
       session.expectedURL = target.href;
       this.trackNavigation(session, target.href);
-      await this.service.pageTools.execute(
-        "zen_page_navigate",
-        {
-          instanceId: this.service.instanceId,
-          action: "navigate",
-          tabId: session.tabId,
-          url: target.href,
-          waitUntil: "domcontentloaded",
-          timeoutMs: 15000,
-        },
-        client,
+      await this.observeNavigation(
+        this.service.pageTools.execute(
+          "zen_page_navigate",
+          {
+            instanceId: this.service.instanceId,
+            action: "navigate",
+            tabId: session.tabId,
+            url: target.href,
+            waitUntil: "domcontentloaded",
+            timeoutMs: 15000,
+          },
+          client,
+          signal,
+        ),
         signal,
       );
       return;
@@ -937,19 +1032,43 @@ export class ZenMcpSearchTools {
       "search_target_changed",
       "Pager button changed; no click was performed",
     );
-    await this.service.pageTools.execute(
-      "zen_page_action",
-      {
-        instanceId: this.service.instanceId,
-        tabId: session.tabId,
-        documentId: snapshot.documentId,
-        snapshotId: snapshot.snapshotId,
-        elementId: snapshot.elements[0].elementId,
-        action: "click",
-      },
-      client,
+    await this.observeNavigation(
+      this.service.pageTools.execute(
+        "zen_page_action",
+        {
+          instanceId: this.service.instanceId,
+          tabId: session.tabId,
+          documentId: snapshot.documentId,
+          snapshotId: snapshot.snapshotId,
+          elementId: snapshot.elements[0].elementId,
+          action: "click",
+        },
+        client,
+        signal,
+      ),
       signal,
     );
+  }
+
+  async observeNavigation(operation, signal) {
+    try {
+      return await operation;
+    } catch (error) {
+      // A navigation can commit before its post-action actor read is replaced.
+      // Observe the resulting document; never repeat the navigation or click.
+      if (
+        !signal?.aborted &&
+        [
+          "document_unavailable",
+          "stale_document",
+          "target_changed",
+          "operation_timeout",
+        ].includes(error.code)
+      ) {
+        return null;
+      }
+      throw error;
+    }
   }
 
   async transform(items, source, signal) {

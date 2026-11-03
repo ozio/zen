@@ -1,0 +1,42 @@
+{
+  "enabled": true,
+  "adapter": {
+    "id": "yandex-images",
+    "name": "Yandex Images",
+    "version": 1,
+    "origins": [
+      "https://yandex.ru",
+      "https://images.yandex.ru",
+      "https://yandex.com"
+    ],
+    "paths": [
+      "/images",
+      "/showcaptcha"
+    ],
+    "rows": ".SerpItem:has(img[alt])",
+    "fields": {
+      "id": {
+        "attribute": "id"
+      },
+      "title": {
+        "selector": "img[alt]",
+        "attribute": "alt"
+      },
+      "url": {
+        "selector": "a.ImagesContentImage-Cover",
+        "attribute": "href"
+      },
+      "image": {
+        "selector": "img",
+        "attribute": "src"
+      }
+    },
+    "ready": ".ImagesContent,.SerpList,.SerpItem",
+    "challenge": "form[action*=\"checkcaptcha\"],.CheckboxCaptcha,.AdvancedCaptcha",
+    "pagination": {
+      "mode": "append",
+      "next": ".FetchListButton-Button"
+    }
+  },
+  "transformSource": "rows => rows.map(row => { const url=new URL(row.url,\"https://yandex.ru\");return {...row,type:\"image\",image:url.searchParams.get(\"img_url\")||new URL(row.image,\"https://yandex.ru\").href}; })"
+}
