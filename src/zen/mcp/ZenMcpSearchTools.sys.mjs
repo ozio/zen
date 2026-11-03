@@ -151,7 +151,7 @@ export class ZenMcpSearchTools {
     this.ttl = options.sessionTTL ?? 180000;
     this.pollInterval = options.pollInterval ?? 200;
     this.settleMs = options.settleMs ?? 1000;
-    this.workerTimeout = options.workerTimeout ?? 1000;
+    this.workerTimeout = options.workerTimeout ?? 2000;
     this.sessions = new Map();
     this.workers = new Set();
     this.closed = false;
@@ -1097,8 +1097,9 @@ export class ZenMcpSearchTools {
     try {
       return await operation;
     } catch (error) {
-      // A navigation can commit before its post-action actor read is replaced.
-      // Observe the resulting document; never repeat the navigation or click.
+      // Navigation can commit before the actor's post-action read. Preparing
+      // input can also scroll, trigger an append and hide its own control.
+      // Observe that result; never repeat the navigation, scroll or click.
       if (
         !signal?.aborted &&
         [
@@ -1106,6 +1107,7 @@ export class ZenMcpSearchTools {
           "stale_document",
           "target_changed",
           "operation_timeout",
+          "unstable_element",
         ].includes(error.code)
       ) {
         return null;

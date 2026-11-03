@@ -741,3 +741,40 @@ test("personal image and marketplace presets validate without a second search UR
     assert.equal(typeof preset.transformSource, "string");
   }
 });
+
+test("inline Google thumbnails cannot overflow the bounded transform response", async () => {
+  const preset = JSON.parse(
+    await readFile(
+      new URL(
+        "../../configs/search-adapters/google-images.json",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
+  const rows = Array.from({ length: 100 }, (_, index) => ({
+    id: String(index),
+    title: `Image ${index}`,
+    url: `https://example.com/${index}`,
+    image: `data:image/jpeg;base64,${"A".repeat(4096)}`,
+  }));
+  rows[0].image = "https://example.com/thumbnail.jpg";
+  assert.ok(Buffer.byteLength(JSON.stringify(rows)) > 262144);
+  const result = runInNewContext(`(${preset.transformSource})(rows)`, { rows });
+  assert.equal(result.length, 100);
+  assert.equal(new Set(result.map((item) => item.id)).size, 100);
+  assert.equal(result[0].image, rows[0].image);
+  assert.ok(!JSON.stringify(result).includes("data:image"));
+  assert.ok(Buffer.byteLength(JSON.stringify(result)) < 262144);
+});
+
+test("zero-area pager controls are not advertised as available", () => {
+  const control = new FakeElement("a", "More", { href: "/search?page=2" });
+  control.getClientRects = () => [{ width: 0, height: 0 }];
+  const win = fixtureWindow([row()], { "#next": control });
+  const snap = snapshotSearchDocument(
+    win,
+    adapter({ pagination: { next: "#next" } }),
+  );
+  assert.equal(snap.pagination.next, null);
+});

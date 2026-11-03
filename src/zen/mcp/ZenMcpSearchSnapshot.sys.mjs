@@ -53,7 +53,9 @@ function visible(node, win) {
   return (
     style.display !== "none" &&
     !["hidden", "collapse"].includes(style.visibility) &&
-    !!node.getClientRects().length
+    Array.from(node.getClientRects()).some(
+      (rect) => rect.width > 0 && rect.height > 0,
+    )
   );
 }
 

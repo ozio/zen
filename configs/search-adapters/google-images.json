@@ -3,7 +3,7 @@
   "adapter": {
     "id": "google-images",
     "name": "Google Images",
-    "version": 1,
+    "version": 2,
     "origins": [
       "https://images.google.com",
       "https://www.google.com",

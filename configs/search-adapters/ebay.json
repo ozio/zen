@@ -3,7 +3,7 @@
   "adapter": {
     "id": "ebay",
     "name": "eBay",
-    "version": 1,
+    "version": 2,
     "origins": ["https://www.ebay.com", "https://ebay.com"],
     "paths": ["/sch", "/splashui", "/signin"],
     "rows": ".srp-results .s-card[data-listingid]:has(.s-card__title), .srp-results .s-item[data-listingid]:has(.s-item__title)",
@@ -43,7 +43,9 @@
       "next": "a.pagination__next",
       "previous": "a.pagination__previous",
       "currentPage": ".pagination__item[aria-current=\"page\"]",
-      "pages": "a.pagination__item"
+      "pages": "a.pagination__item",
+      "nextAction": "click",
+      "previousAction": "click"
     }
   },
   "transformSource": "rows => rows.filter(row => row.title && row.url).map(row => { const u=new URL(row.url);const m=u.pathname.match(/\\/itm\\/(?:[^/]+\\/)?(\\d+)/);return {...row,url:m?\"https://www.ebay.com/itm/\"+m[1]:row.url,priceText:row.oldPrice&&row.priceText?.endsWith(row.oldPrice)?row.priceText.slice(0,-row.oldPrice.length).trim():row.priceText,title:row.title.replace(/Opens in a new window or tab/g,\"\").trim()}; })"

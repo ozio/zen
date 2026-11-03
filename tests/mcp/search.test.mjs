@@ -241,6 +241,14 @@ function harness(options = {}) {
           if (!options.unchangedClick) {
             revision++;
           }
+          if (options.actionReadError) {
+            throw Object.assign(
+              new Error("Control changed during preparation"),
+              {
+                code: options.actionReadError,
+              },
+            );
+          }
         }
         return {};
       },
@@ -1002,4 +1010,42 @@ test("hydrated replacement cards and pagers may update within the same owned doc
   assert.equal(h.calls.filter((c) => c.name === "zen_page_navigate").length, 1);
   assert.equal(h.win.gBrowser.selectedTab.unrelated, true);
   h.provider.destroy();
+});
+
+test("pager preparation can load rows before its control disappears without retrying input", async () => {
+  for (const actionReadError of [undefined, "unstable_element"]) {
+    const h = harness({
+      sameDocument: true,
+      actionReadError,
+      state: {
+        items: batchRows(0, 2),
+        pagination: {
+          ...appendPager,
+          next: { selector: "body", href: null, action: "scroll" },
+        },
+      },
+      onClick: (state) => {
+        state.items.push(...batchRows(2, 2));
+        state.pagination.next = null;
+      },
+    });
+    const first = await h.start();
+    const next = await h.call("next", first.searchId);
+    assert.equal(next.status, "ready");
+    assert.equal(next.items.length, 2);
+    assert.equal(next.pagination.next, null);
+    const inputs = h.calls.filter((c) => c.name === "zen_page_action");
+    assert.equal(inputs.length, 1);
+    assert.equal(inputs[0].args.action, "click");
+    assert.equal(
+      h.calls.filter((c) => c.name === "zen_page_navigate").length,
+      0,
+    );
+    assert.equal(
+      errorData(await h.call("next", first.searchId)).code,
+      "search_page_unavailable",
+    );
+    assert.equal(h.calls.filter((c) => c.name === "zen_page_action").length, 1);
+    h.provider.destroy();
+  }
 });

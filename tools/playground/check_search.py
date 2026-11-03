@@ -69,6 +69,12 @@ class Fixture(BaseHTTPRequestHandler):
                 (content, next_link, previous, html.escape(urlencode({'q': query, 'page': 2})), page)).encode()
         if query == 'empty':
             body = body.replace(b'<span class="total-pages">2</span>', b'<span class="total-pages">0</span>').replace(b'<span class="total-results">4</span>', b'<span class="total-results">0</span>')
+        if query == 'scroll':
+            body += b'''<style>.next{display:block;margin-top:4000px}</style>
+            <script>addEventListener('scroll',()=>{if(scrollY>0&&!window.__scrolled){window.__scrolled=true;
+            document.querySelector('.results').insertAdjacentHTML('beforeend',
+            '<article><a class="title" href="/item/3">Scrolled 3</a></article><article><a class="title" href="/item/4">Scrolled 4</a></article>');
+            document.querySelector('.next').style.transform='scale(0)';}}, {passive:true});document.querySelector('.next').onclick=()=>window.__clicked=(window.__clicked||0)+1;</script>'''
         self.send_response(200)
         self.send_header('Content-Type', 'text/html; charset=utf-8')
         self.send_header('Content-Length', str(len(body)))
@@ -133,7 +139,7 @@ class Probe:
         self.results.append(entry)
         print(json.dumps(entry), flush=True)
 
-    def fixture_config(self, origin, transform=None, engine_id=None, mode="replace"):
+    def fixture_config(self, origin, transform=None, engine_id=None, mode="replace", scroll=False):
         descriptor = {'id': 'synthetic-search', 'name': 'Synthetic search', 'version': 1,
                       'origins': [origin], 'paths': ['/'], 'rows': 'article',
                       'fields': {'title': {'selector': 'a.title'}, 'url': {'selector': 'a.title', 'attribute': 'href'},
@@ -142,6 +148,8 @@ class Probe:
                       'challenge': '.challenge', 'login': '.login', 'loading': '.loading',
                       'pagination': {'mode': mode, 'next': '.next', 'previous': '.previous', 'pages': '.page',
                                      'currentPage': '.current', 'totalPages': '.total-pages', 'totalResults': '.total-results'}}
+        if scroll:
+            descriptor['pagination'] = {'mode': 'append', 'next': '.next', 'nextAction': 'click'}
         config = {'enabled': True, 'adapter': descriptor}
         if transform:
             config['transformSource'] = transform
@@ -284,6 +292,19 @@ class Probe:
             self.close_search(many)
             self.fixture_config(origin)
             self.record('native-append-window-buffer', result='pass', records=150, batches=batches)
+
+            self.fixture_config(origin, scroll=True)
+            scrolling = self.start('scroll')
+            assert scrolling.get('status') == 'ready' and len(scrolling['items']) == 2, scrolling
+            scrolled = self.call('zen_search', {'action': 'next', 'searchId': scrolling['searchId']})
+            assert scrolled.get('status') == 'ready' and len(scrolled['items']) == 2 and not scrolled['pagination']['next'], scrolled
+            assert set(i['url'] for i in scrolled['items']).isdisjoint(i['url'] for i in scrolling['items'])
+            assert scrolled['pageUrl'] == scrolling['pageUrl'], scrolled
+            clicked = self.call('zen_javascript', {'scope': 'page', 'tabId': scrolling['tabId'], 'source': 'window.__clicked||0'})['value']
+            assert clicked == 0, clicked
+            self.close_search(scrolling)
+            self.fixture_config(origin)
+            self.record('native-scroll-preparation-append', result='pass', records=4, terminal=True, dispatchedClicks=0)
 
             seed = self.start('seed'); self.close_search(seed)
             cookie = self.start('cookie'); self.close_search(cookie)
