@@ -300,11 +300,14 @@ class Probe:
             self.close_search(posted)
             self.record('native-strict-cookie-and-post-submission', result='pass')
             for query, code in [('empty', None), ('broken', 'search_adapter_broken'), ('challenge', 'search_challenge'), ('redirect', 'search_challenge'), ('login', 'search_login_required'), ('slow', 'search_timeout')]:
-                value = self.start(query, timeoutMs=1200)
+                # Semantic-state checks need enough time for a real document
+                # transition and the stability window. Keep the deliberately
+                # slow case short so it still tests the overall deadline.
+                value = self.start(query, timeoutMs=1200 if query == 'slow' else 5000)
                 if code:
                     assert value.get('error', {}).get('code') == code, value
                 else:
-                    assert value['status'] == 'empty' and value['items'] == [] and value['pagination']['totalResults'] == 0 and not value['pagination']['next'], value
+                    assert value.get('status') == 'empty' and value['items'] == [] and value['pagination']['totalResults'] == 0 and not value['pagination']['next'], value
                 self.close_search(value)
             delayed = self.start('delayed')
             assert delayed.get('status') == 'ready' and len(delayed['items']) == 2, delayed
