@@ -201,5 +201,42 @@ To relaunch the retained candidate after documentation-only commits:
 python3.11 tools/local/dev.py run playground --sha 945fc988e0098e1ecf270e8b92609dd3374979bd
 ```
 
-Full daily-browser compatibility gates (including Enpass and the daily profile)
-remain prerequisites for promotion. Linux and Windows were not run.
+### Installed in daily Zen, 3 November 2026
+
+The user authorized promotion after candidate acceptance. The guarded installer
+backed up the previous `2083bbaa` application, original registered profile and
+registries, installed the exact `945fc988` package, and verified rollback before
+ordinary relaunch. Main was closed for 22.168 seconds before launch was requested.
+
+Additional qualification on this exact package verified functional uBlock
+blocking, Keepa frame injection, Return YouTube Dislike's public-video bar,
+Enpass native greetings/status replies, and same-profile cookies/storage,
+Spaces, tab order/pinning/container membership and selected-tab restoration.
+The ordinary isolated launch had no privileged automation flags and ran while
+engine/object paths were unavailable. Keepa's previously cancelled CAPTCHA
+interaction and vault unlock/autofill were not repeated.
+
+After normal daily launch, source, full file inventory/signature, original
+profile, default HTTP/HTTPS handlers and main/Playground MCP separation passed.
+All 1,992 original persistent tabs survived in relative order with pin/Space/
+group/container relations, all seven Spaces and user extension versions/states.
+Firefox's two bundled system extensions updated with Firefox 159. Initial
+selection was restored once; subsequent selection was preserved.
+
+The installed main HTTP search API listed five enabled engines and returned
+Google results in the normal profile. The next operation stopped with
+`search_target_changed` after the tab was selected; close preserved that tab.
+The background search did not claim ownership again.
+
+Local receipts are in `.zen-local/search-api/promotion/` and
+`.zen-local/main-post-install.json`. Backup:
+`2026-11-03T01-37-01.220295_00-00-76f931a9` (previous source `2083bbaa`).
+After closing main, preview rollback before applying it:
+
+```sh
+python3.11 tools/local/dev.py rollback --backup 2026-11-03T01-37-01.220295_00-00-76f931a9
+```
+
+The guard may require `--restore-profile-snapshot` after the daily profile has
+changed; review its preview and preserve newer data before applying restoration.
+Linux and Windows were not run.
