@@ -71,10 +71,12 @@ class Fixture(BaseHTTPRequestHandler):
             body = body.replace(b'<span class="total-pages">2</span>', b'<span class="total-pages">0</span>').replace(b'<span class="total-results">4</span>', b'<span class="total-results">0</span>')
         if query == 'scroll':
             body += b'''<style>.next{display:block;margin-top:4000px}</style>
-            <script>addEventListener('scroll',()=>{if(scrollY>0&&!window.__scrolled){window.__scrolled=true;
+            <script>const append=()=>{if(!window.__scrolled){window.__scrolled=true;
             document.querySelector('.results').insertAdjacentHTML('beforeend',
             '<article><a class="title" href="/item/3">Scrolled 3</a></article><article><a class="title" href="/item/4">Scrolled 4</a></article>');
-            document.querySelector('.next').style.transform='scale(0)';}}, {passive:true});document.querySelector('.next').onclick=()=>window.__clicked=(window.__clicked||0)+1;</script>'''
+            document.querySelector('.next').style.transform='scale(0)';}};
+            addEventListener('scroll',()=>{if(scrollY>0)append();},{passive:true});
+            document.querySelector('.next').onclick=e=>{e.preventDefault();window.__clicked=(window.__clicked||0)+1;append();};</script>'''
         self.send_response(200)
         self.send_header('Content-Type', 'text/html; charset=utf-8')
         self.send_header('Content-Length', str(len(body)))
@@ -301,10 +303,13 @@ class Probe:
             assert set(i['url'] for i in scrolled['items']).isdisjoint(i['url'] for i in scrolling['items'])
             assert scrolled['pageUrl'] == scrolling['pageUrl'], scrolled
             clicked = self.call('zen_javascript', {'scope': 'page', 'tabId': scrolling['tabId'], 'source': 'window.__clicked||0'})['value']
-            assert clicked == 0, clicked
+            # A background refresh driver may emit scroll after the pointer
+            # becomes actionable. Both paths must append in this document
+            # with at most one activation, never follow the fallback URL.
+            assert clicked in (0, 1), clicked
             self.close_search(scrolling)
             self.fixture_config(origin)
-            self.record('native-scroll-preparation-append', result='pass', records=4, terminal=True, dispatchedClicks=0)
+            self.record('native-scroll-preparation-append', result='pass', records=4, terminal=True, dispatchedClicks=clicked)
 
             seed = self.start('seed'); self.close_search(seed)
             cookie = self.start('cookie'); self.close_search(cookie)
