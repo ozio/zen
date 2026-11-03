@@ -170,6 +170,10 @@ function signature(value) {
   return `${source.length}:${(hash >>> 0).toString(16)}`;
 }
 
+function awaitingAppendWindow(offset, matchedRows) {
+  return offset > 0 && matchedRows > 0 && offset >= matchedRows;
+}
+
 function discoveredPages({ paging, roots, query, win, budget, adapter, url }) {
   const pages = [];
   const pageNumbers = new Set();
@@ -386,7 +390,7 @@ export function snapshotSearchDocument(
       })
     ) {
       state = "empty";
-    } else if (offset && matchedRows && offset >= matchedRows) {
+    } else if (awaitingAppendWindow(offset, matchedRows)) {
       // A More action may still be fetching its next window. Existing rows
       // are evidence of a valid adapter, not a broken layout or empty search.
       state = "loading";
