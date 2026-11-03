@@ -987,3 +987,19 @@ test("a tab selected during collection retains its active rendering and ownershi
   assert.equal(h.tabs.get(data.tabId).linkedBrowser.docShellIsActive, true);
   assert.equal((await h.call("close", data.searchId)).closed, false);
 });
+
+test("hydrated replacement cards and pagers may update within the same owned document", async () => {
+  const h = harness({ sameDocument: true });
+  const first = await h.start();
+  h.state.items[0].image = "https://example.com/larger-thumbnail.jpg";
+  h.state.items.push({ title: "Late card", url: "https://example.com/late" });
+  h.state.pagination.pages = [
+    { number: 2, href: h.state.pagination.next.href },
+  ];
+  h.bump();
+  const next = await h.call("next", first.searchId);
+  assert.equal(next.status, "ready");
+  assert.equal(h.calls.filter((c) => c.name === "zen_page_navigate").length, 1);
+  assert.equal(h.win.gBrowser.selectedTab.unrelated, true);
+  h.provider.destroy();
+});

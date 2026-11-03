@@ -39,5 +39,5 @@
       "nextAction": "click"
     }
   },
-  "transformSource": "rows => rows.filter(row => row.title && row.url).map(row => ({...row,type:\"image\"}))"
+  "transformSource": "rows => rows.filter(row => row.title && row.url).map(row => ({...row,type:\"image\",image:/^(https?:)?\\/\\//.test(row.image||\"\")?row.image:undefined}))"
 }

@@ -150,7 +150,7 @@ export class ZenMcpSearchTools {
     this.now = options.now ?? Date.now;
     this.ttl = options.sessionTTL ?? 180000;
     this.pollInterval = options.pollInterval ?? 200;
-    this.settleMs = options.settleMs ?? 600;
+    this.settleMs = options.settleMs ?? 1000;
     this.workerTimeout = options.workerTimeout ?? 1000;
     this.sessions = new Map();
     this.workers = new Set();
@@ -388,18 +388,23 @@ export class ZenMcpSearchTools {
       "search_target_changed",
       "The preceding navigation had an uncertain outcome; inspect the tab or start a new search before continuing",
     );
-    const current = await this.collect(session, client, signal, limit);
+    const current = await this.waitForResults(
+      session,
+      client,
+      signal,
+      limit,
+      60000,
+      null,
+    );
     const append = current.pagination?.mode === "append";
     const identities = (snapshot) =>
-      snapshot.items.map((item) => [item.id, item.title, item.url]);
+      snapshot.items.map((item) => item.id || [item.title, item.url]);
     const previousItems = identities(session.snapshot);
     requireValue(
       current.documentId === session.documentId &&
-        (append
-          ? JSON.stringify(
-              identities(current).slice(0, previousItems.length),
-            ) === JSON.stringify(previousItems)
-          : current.signature === session.snapshot.signature),
+        (!append ||
+          JSON.stringify(identities(current).slice(0, previousItems.length)) ===
+            JSON.stringify(previousItems)),
       "search_target_changed",
       "Search results changed since the previous response; start a new search",
     );
@@ -985,6 +990,7 @@ export class ZenMcpSearchTools {
       const changed =
         !changedFrom ||
         last.documentId !== changedFrom.documentId ||
+        last.url !== changedFrom.url ||
         last.state === "empty" ||
         itemIdentity(last) !== itemIdentity(changedFrom);
       if (
