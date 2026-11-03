@@ -142,7 +142,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    return NS_OK;
 
    NS_OBJC_END_TRY_BLOCK_RETURN(NS_ERROR_FAILURE);
-@@ -1420,6 +1513,167 @@
+@@ -1420,6 +1513,176 @@
  }
  @end
 
@@ -227,10 +227,11 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 +static bool sPiPCursorHidden = false;
 +static bool sPiPCursorPanned = false;
 +
-+static void PiPInputEnabledChanged(const char*, void*) {
++static void PiPInputEnabledChanged(const char*, void* aClosure) {
 +  if (!Preferences::GetBool("zen.pip.trackpad.enabled", true)) {
 +    nsCocoaWindow::CancelPiPInput();
 +  }
++  static_cast<nsCocoaWindow*>(aClosure)->UpdatePiPTrackpadWindowStyle();
 +}
 +
 +void nsCocoaWindow::SetWindowClass(const nsAString& aXulWinType,
@@ -239,9 +240,16 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 +  if (aXulWinType.EqualsLiteral("Toolkit:PictureInPicture")) {
 +    if (!mIsPiPTrackpadWindow) {
 +      mIsPiPTrackpadWindow = true;
++      Preferences::RegisterCallback(PiPInputEnabledChanged,
++                                    "zen.pip.trackpad.enabled", this);
++      mPiPActivationObserver = [[NSNotificationCenter defaultCenter]
++          addObserverForName:NSApplicationDidBecomeActiveNotification
++                      object:NSApp
++                       queue:nil
++                  usingBlock:^(NSNotification*) {
++                    UpdatePiPTrackpadWindowStyle();
++                  }];
 +      if (++sPiPTrackpadWindows == 1) {
-+        Preferences::RegisterCallback(PiPInputEnabledChanged,
-+                                      "zen.pip.trackpad.enabled");
 +        sPiPDeactivateObserver = [[NSNotificationCenter defaultCenter]
 +            addObserverForName:NSApplicationWillResignActiveNotification
 +                        object:NSApp
@@ -264,6 +272,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 +                                          }];
 +      }
 +    }
++    UpdatePiPTrackpadWindowStyle();
 +    return;
 +  }
 +  if (mWindow && aXulWinType.EqualsLiteral("Zen:BoostEditor")) {
@@ -310,7 +319,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
  void nsCocoaWindow::UpdateWindowDraggingRegion(
      const LayoutDeviceIntRegion& aRegion) {
    // mChildView returns YES from mouseDownCanMoveWindow, so we need to put
-@@ -1449,6 +1703,342 @@
+@@ -1449,6 +1712,374 @@
      [[mChildView window] setMovableByWindowBackground:NO];
      [[mChildView window] setMovableByWindowBackground:YES];
    }
@@ -324,6 +333,13 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 +    sPiPTrackpadFingers = false;
 +  }
 +  if (mIsPiPTrackpadWindow) {
++    Preferences::UnregisterCallback(PiPInputEnabledChanged,
++                                    "zen.pip.trackpad.enabled", this);
++    if (mPiPActivationObserver) {
++      [[NSNotificationCenter defaultCenter]
++          removeObserver:mPiPActivationObserver];
++      mPiPActivationObserver = nil;
++    }
 +    mIsPiPTrackpadWindow = false;
 +    if (--sPiPTrackpadWindows == 0) {
 +      if (sPiPTrackpadGlobalMonitor) {
@@ -335,10 +351,35 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 +            removeObserver:sPiPDeactivateObserver];
 +        sPiPDeactivateObserver = nil;
 +      }
-+      Preferences::UnregisterCallback(PiPInputEnabledChanged,
-+                                      "zen.pip.trackpad.enabled");
 +    }
 +  }
++}
++
++void nsCocoaWindow::UpdatePiPTrackpadWindowStyle() {
++  NS_OBJC_BEGIN_TRY_IGNORE_BLOCK;
++
++  if (!mIsPiPTrackpadWindow || !mWindow || mOnDestroyCalled ||
++      mPiPType != PiPType::MediaPiP) {
++    return;
++  }
++  RefPtr<nsCocoaWindow> widget(this);
++  nsAutoRetainCocoaObject windowGrip(mWindow);
++  // Firefox's non-activating player can float over another application's
++  // fullscreen Space, but AppKit stops delivering physical magnify when it
++  // becomes key. Use the normal window style while our active app owns key;
++  // restore the background style without raising or activating any window.
++  const bool receivePinch =
++      !mInFullScreenMode && NSApp.isActive && mWindow.isKeyWindow &&
++      Preferences::GetBool("zen.pip.trackpad.enabled", true);
++  const NSWindowStyleMask previous = mWindow.styleMask;
++  const NSWindowStyleMask desired =
++      receivePinch ? previous & ~NSWindowStyleMaskNonactivatingPanel
++                   : previous | NSWindowStyleMaskNonactivatingPanel;
++  if (previous != desired) {
++    mWindow.styleMask = desired;
++  }
++
++  NS_OBJC_END_TRY_IGNORE_BLOCK;
 +}
 +
 +void nsCocoaWindow::FinishPiPTrackpadCursor(bool aRelocate) {
@@ -653,7 +694,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
  }
 
  nsEventStatus nsCocoaWindow::DispatchAPZInputEvent(InputData& aEvent) {
-@@ -2140,6 +2730,8 @@
+@@ -2140,6 +2771,8 @@
  - (void)magnifyWithEvent:(NSEvent*)anEvent {
    NS_OBJC_BEGIN_TRY_IGNORE_BLOCK;
 
@@ -662,7 +703,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    if ([self maybeRollup:anEvent]) {
      return;
    }
-@@ -2162,6 +2754,8 @@
+@@ -2162,6 +2795,8 @@
    }
    mGestureState = eGestureState_MagnifyGesture;
 
@@ -671,7 +712,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    NSPoint locationInWindow =
        nsCocoaUtils::EventLocationForWindow(anEvent, [self window]);
    ScreenPoint position = ViewAs<ScreenPixel>(
-@@ -2205,7 +2799,7 @@
+@@ -2205,7 +2840,7 @@
                            100.0 * (1.0 - [anEvent magnification]),
                            nsCocoaUtils::ModifiersForEvent(anEvent)};
 
@@ -680,7 +721,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 
    NS_OBJC_END_TRY_IGNORE_BLOCK;
  }
-@@ -2841,6 +3435,7 @@
+@@ -2841,6 +3476,7 @@
    }
 
    NSEventPhase phase = [theEvent phase];
@@ -688,7 +729,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    // Fire eWheelOperationStart/End events when 2 fingers touch/release the
    // touchpad.
    if (phase & NSEventPhaseMayBegin) {
-@@ -2855,11 +3450,9 @@
+@@ -2855,11 +3491,9 @@
                      forEvent:theEvent];
    }
 
@@ -703,7 +744,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    NSPoint locationInWindow =
        nsCocoaUtils::EventLocationForWindow(theEvent, [self window]);
 
-@@ -2942,6 +3535,9 @@
+@@ -2942,6 +3576,9 @@
      geckoChildDeathGrip->DispatchAPZWheelInputEvent(wheelEvent);
    }
 
@@ -713,7 +754,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    NS_OBJC_END_TRY_IGNORE_BLOCK;
  }
 
-@@ -3990,7 +4586,9 @@
+@@ -3990,7 +4627,9 @@
  // NSDraggingDestination
  - (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)sender {
    MOZ_LOG(sCocoaLog, LogLevel::Info, ("ChildView draggingUpdated: entered\n"));
@@ -724,7 +765,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
  }
 
  // NSDraggingDestination
-@@ -4006,6 +4604,9 @@
+@@ -4006,6 +4645,9 @@
  - (BOOL)performDragOperation:(id<NSDraggingInfo>)sender {
    nsAutoRetainCocoaObject kungFuDeathGrip(self);
    BOOL handled = [self doDragAction:eDrop sender:sender] != NSDragOperationNone;
@@ -734,7 +775,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    NS_IF_RELEASE(mDragService);
    return handled;
  }
-@@ -5059,7 +5660,12 @@
+@@ -5059,7 +5701,12 @@
 
  nsCocoaWindow::~nsCocoaWindow() {
    NS_OBJC_BEGIN_TRY_IGNORE_BLOCK;
@@ -748,7 +789,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    RemoveAllChildren();
    if (mWindow && mWindowMadeHere) {
      CancelAllTransitions();
-@@ -5426,6 +6032,7 @@
+@@ -5426,6 +6073,7 @@
      return;
    }
    mOnDestroyCalled = true;
@@ -756,7 +797,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 
    nsCOMPtr<nsIWidget> kungFuDeathGrip(this);
 
-@@ -5752,7 +6359,9 @@
+@@ -5752,7 +6400,9 @@
      } else {
        NS_OBJC_BEGIN_TRY_IGNORE_BLOCK;
        EnsureFrameIsOnScreen();
@@ -767,7 +808,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
            [mWindow respondsToSelector:@selector(setAnimationBehavior:)]) {
          NSWindowAnimationBehavior behavior;
          if (mIsAnimationSuppressed) {
-@@ -6563,6 +7172,9 @@
+@@ -6563,6 +7213,9 @@
 
  nsresult nsCocoaWindow::DoMakeFullScreen(bool aFullScreen,
                                           bool aUseSystemTransition) {
@@ -777,7 +818,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    if (!mWindow) {
      return NS_OK;
    }
-@@ -7219,6 +7831,15 @@
+@@ -7219,6 +7872,15 @@
 
    mInReportMoveEvent = false;
 
@@ -793,7 +834,28 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    NS_OBJC_END_TRY_IGNORE_BLOCK;
  }
 
-@@ -8125,6 +8746,7 @@
+@@ -8097,6 +8759,9 @@
+ - (void)windowDidBecomeKey:(NSNotification*)aNotification {
+   NS_OBJC_BEGIN_TRY_IGNORE_BLOCK;
+
++  if (mGeckoWindow) {
++    mGeckoWindow->UpdatePiPTrackpadWindowStyle();
++  }
+   RollUpPopups();
+   ChildViewMouseTracker::ReEvaluateMouseEnterState();
+
+@@ -8117,6 +8782,10 @@
+
+   RollUpPopups(nsIRollupListener::AllowAnimations::No);
+
++  if (mGeckoWindow) {
++    mGeckoWindow->UpdatePiPTrackpadWindowStyle();
++  }
++
+   ChildViewMouseTracker::ReEvaluateMouseEnterState();
+   TextInputHandler::EnsureSecureEventInputDisabled();
+
+@@ -8125,6 +8794,7 @@
 
  - (void)windowWillMove:(NSNotification*)aNotification {
    RollUpPopups();
@@ -801,7 +863,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
  }
 
  - (void)windowWillStartLiveResize:(NSNotification*)aNotification {
-@@ -8314,6 +8936,17 @@
+@@ -8314,6 +8984,17 @@
    }
    NSUInteger keep = aStyleMask & NSWindowStyleMaskNonactivatingPanel;
    return [super _validateStyleMask:(aStyleMask & ~keep)] | keep;
