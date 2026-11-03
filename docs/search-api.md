@@ -33,8 +33,9 @@ A response contains `searchId`, `engineId`, adapter identity/version, `tabId`,
 `pageUrl`, `capturedAt`, `expiresAt`, `status`, `items`, `pagination` and `partial`.
 Items have `id`, `position`, `type`, `title`, `url` and optional snippet, image,
 rating, sponsored flag and price. Image results use `type: "image"`, a source/detail
-`url` and an HTTP(S) `image` URL; different images on one source page remain distinct. Prices retain their original text and use a
-normalized amount/currency only when unambiguous.
+`url` and an optional HTTP(S) `image` URL; different images on one source page remain distinct. Prices retain their original text and use a
+normalized amount/currency only when unambiguous. Inline image placeholders
+are omitted; the source/detail link remains available.
 
 A search session retains its own background tab for three minutes after the
 last response. Continue with its `searchId`, then close it explicitly. Expiry,
@@ -74,7 +75,13 @@ the document, URL or result signature. A timed-out navigation/click is not
 repeated automatically. While an owned operation is running, its background
 browser is allowed to render so sites can hydrate cards, observers and pagers.
 The prior activity/layer state is restored after success, error or cancellation;
-a tab selected by the user remains active and is preserved.
+a tab selected by the user remains active and is preserved. Before pagination
+the provider refreshes the settled document and pager; ordinary card hydration
+(larger thumbnails, refreshed advertisements) does not transfer tab ownership.
+Window, container, Space, URL, document and sticky selection checks remain.
+If preparing a control scrolls it into view and appends results before it hides,
+the provider observes that result without a second activation. Zero-area pager
+controls are not advertised.
 
 ## Errors
 
@@ -136,7 +143,8 @@ Yandex Images and eBay, plus a Mercari title cleanup transformation. Their
 initial URLs remain exclusively in native Search settings. Google Images uses
 its real More handler, including result blocks appended outside `#search`;
 Yandex uses its actual Show more button. Images are a stream of batches, not
-invented numbered pages. eBay follows observed numbered/previous/next links;
+invented numbered pages. eBay follows observed numbered links and activates
+its actual previous/next controls;
 approximate result counts and price ranges remain unknown as exact numbers.
 
 These are editable per-engine settings; resetting an engine removes its local
@@ -267,3 +275,96 @@ python3.11 tools/local/dev.py rollback --backup 2026-11-03T01-37-01.220295_00-00
 The guard may require `--restore-profile-snapshot` after the daily profile has
 changed; review its preview and preserve newer data before applying restoration.
 Linux and Windows were not run.
+
+## Eight adapters in the normal profile, 3 November 2026
+
+The installed standalone package is
+`a4a11996e395d31c4822ff2342ba997c8cf51135`, Zen 1.24b / Firefox 159 on
+macOS 26.6.2 ARM64. Adapter acceptance below used the **main personal profile**,
+its existing cookies, extensions, site language and account state through the
+installed HTTP MCP. Playground supplied package/compatibility checks, not the
+personalized website acceptance results.
+
+Google Images, Yandex Images and eBay were added once to native Search settings
+with aliases `gimg`, `yimg` and `ebay`. All eight engines are listed as enabled
+and supported. The first five have compiled descriptors; the three additions
+use editable per-engine presets in `configs/search-adapters/`. Mercari has a
+local title/pager override. The settings survived the main restart and match
+the committed preset hashes; search URL templates remain solely in SearchService.
+
+Two queries per engine passed extraction and pagination in main:
+
+| Engine | First returned batches, limit 20 | Observed transitions |
+|---|---|---|
+| Amazon Japan | 20 / 20 | Next 20 / 20, previous, discovered page 3 |
+| Mercari Japan | 20 / 20 | Next 20 / 20, previous using real opaque `page_token` links/handlers |
+| DuckDuckGo | 10 / 10 | Three real More actions; streams reached 55 / 53 unique records |
+| Google | 6 / 9 | Next 10 / 8, previous, discovered page 3 |
+| GitHub | 10 / 10 | Next 10 / 10, previous, discovered page 3 |
+| Google Images | 20 / 20 | Streams reached 130 / 80 unique images; first query exercised actual More preparation/loading |
+| Yandex Images | 20 / 20 | Streams reached 144 / 70 unique images; two / one actual Show more actions |
+| eBay | 20 / 20 | Next 20 / 20, previous via native clicks, discovered page 3 |
+
+Append streams had no repeated returned keys. A single eBay listing recurred
+on separate website pages; replacement pagination preserves such site results.
+Images returned available HTTP thumbnail/original URLs. Exact totals stayed
+unknown when the site did not expose an exact value; the table is a bounded
+acceptance sample, not complete catalog coverage. Previous navigation for append
+streams returned `search_page_unavailable` without sending a pager activation.
+
+Main-profile debugging corrected the old Amazon submission URL to native
+`/s?k=…`, Mercari's language-specific initial URL and real click handlers,
+eBay's current card markup/current price text, and the image adapters' actual
+append behavior. Yandex's working search endpoint is `yandex.ru/images/search`;
+the requested `images.yandex.ru` landing alias does not preserve the search path.
+Google may load results while its control is scrolled into view, then collapse
+that control before a click. MCP observes the new records and skips a second
+activation. Inline thumbnails are excluded from bounded JSON; no original image
+URL is fabricated when Google exposes only a thumbnail/source page.
+
+All 290 MCP tests passed, including bounded cursor windows, hydrated pagers,
+zero-area controls, inline-thumbnail response size, ownership and worker limits.
+The signed package passed real actor/worker HTTP checks, 150 records in eight
+batches, scroll/preparation-driven append with zero dispatched clicks, explicit
+empty/broken/login/challenge/timeout states, POST and Strict cookies, native
+settings save/test/reset and cleanup. Compatibility checks repeated four fresh
+extensions, actual Enpass greetings/status, cookie/storage/tab/Space persistence,
+ordinary standalone launch with engine/object paths absent, and full signatures.
+An early synthetic semantic check used an insufficient 1.2-second budget; the
+state checks now allow five seconds while the forced-timeout case keeps 1.2.
+An append fixture accepts refresh-driver timing that can load on preparation or
+one native click; it requires the same document, terminal state and at most one
+activation. These test-only changes do not change the retained package SHA.
+
+After ordinary main launch, all 2,004 original persistent tabs matched in order,
+pin/Space/group/container relations, all seven Spaces and 11 extensions matched,
+and the original selection was restored. The full installed inventory/signature,
+original profile, default HTTP/HTTPS handlers, source/PID and separate loopback
+MCP endpoints passed. Main has no privileged Marionette listener. The final
+installation was closed for 23.074 seconds before launch was requested.
+
+Earlier probes interrupted by tab selection returned `search_target_changed`
+and preserved their tabs. Those attempts remain in the receipts. Fresh probes
+completed normally; the successful retake's selection trace is empty. Selected
+or otherwise taken-over verification tabs were not force-closed. Final accepted
+sessions closed their own background tabs.
+
+Receipts: `.zen-local/search-expansion/installed-progress/final-summary.json`,
+`accepted-progress/summary.json`, `accepted-progress/selection-trace.json`,
+`native-progress-accepted.json`, `compat-progress/`, `promotion-progress/`,
+`.zen-local/compatibility/a4a11996e395d31c4822ff2342ba997c8cf51135.json` and
+`.zen-local/main-post-install.json`.
+
+Backup `2026-11-03T04-37-01.607899_00-00-98dc5564` contains the preceding
+`d8f6a33f95a0f542a3fb584b1706c7ce06c0b658` app/profile pair. Preview its
+rollback with the guarded wrapper after stopping main; review profile evolution
+and preserve the current snapshot before restoration. Vault unlock/autofill,
+Linux and Windows were not repeated.
+
+The disposable object/dist tree was removed after package and main acceptance:
+5.81 GiB of allocated files, with a measured 5.60 GiB increase in available space.
+No build or open object files remained; the task fixture server was stopped.
+Current packages, live profiles, apps and toolchains remain. Older packages,
+backup payloads and the preserved old generated engine total about 38.68 GiB
+and await the explicit cleanup/rollback choice required by `MAIN_UPDATE.md`.
+Small receipts and the old engine patch export are retained by that cleanup plan.
