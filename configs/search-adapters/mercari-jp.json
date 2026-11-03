@@ -1,4 +1,59 @@
 {
   "enabled": true,
-  "transformSource": "rows => rows.map(row => ({...row,title:row.title.replace(/^Thumbnail of /, \"\").replace(/のサムネイル$/, \"\")}))"
+  "transformSource": "rows => rows.filter(row => row.title && row.url).map(row => ({...row,title:row.title.replace(/^Thumbnail of /, \"\").replace(/のサムネイル$/, \"\")}))",
+  "adapter": {
+    "id": "mercari-jp",
+    "name": "Mercari Japan",
+    "version": 1,
+    "origins": ["https://jp.mercari.com"],
+    "paths": ["/search", "/en", "/signin", "/login"],
+    "rows": "[data-testid=\"item-cell\"]:has(a[data-testid=\"thumbnail-link\"]), [data-testid=\"item-cell\"]:has(a[href*=\"/item/\"])",
+    "fields": {
+      "title": {
+        "selector": "img[alt]",
+        "attribute": "alt"
+      },
+      "url": {
+        "selector": [
+          "a[data-testid=\"thumbnail-link\"]",
+          "a[href*=\"/item/\"]"
+        ],
+        "attribute": "href"
+      },
+      "priceText": {
+        "selector": [
+          "[data-testid=\"item-tile-price\"]",
+          "[data-testid=\"price\"]"
+        ]
+      },
+      "image": {
+        "selector": "img",
+        "attribute": "src"
+      }
+    },
+    "ready": "[data-testid=\"search-item-grid\"], [data-testid=\"search-results\"], [data-testid=\"search-result\"]",
+    "empty": [
+      "[data-testid=\"no-results\"]",
+      "[data-testid=\"search-no-result\"]",
+      "[data-testid=\"empty-state\"]"
+    ],
+    "loading": "[data-testid=\"search-results\"][aria-busy=\"true\"], [data-testid=\"search-loading\"]",
+    "challenge": "iframe[src*=\"captcha\"], #challenge-running",
+    "login": "form input[type=\"password\"]",
+    "pagination": {
+      "next": [
+        "[data-testid=\"pagination-next-button\"] a[href]",
+        "button[data-testid=\"pagination-next-button\"]"
+      ],
+      "previous": [
+        "[data-testid=\"pagination-prev-button\"] a[href]",
+        "[data-testid=\"pagination-previous-button\"] a[href]",
+        "button[data-testid=\"pagination-prev-button\"]"
+      ],
+      "currentPage": "main [aria-current=\"page\"]",
+      "pages": "main nav a[aria-label*=\"page\"], main nav a[aria-label*=\"Page\"]",
+      "nextAction": "click",
+      "previousAction": "click"
+    }
+  }
 }

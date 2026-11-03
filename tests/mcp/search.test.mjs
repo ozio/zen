@@ -146,6 +146,9 @@ function harness(options = {}) {
           delete tab.ownerGlobal;
         }
         tab.linkedBrowser = {
+          ...(options.rendering
+            ? { docShellIsActive: false, renderLayers: false }
+            : {}),
           currentURI: { spec: "about:blank" },
           loadURI(uri, config) {
             this.currentURI = options.redirect
@@ -188,7 +191,7 @@ function harness(options = {}) {
     pageTools: {
       async query(id, frame, command, _args) {
         assert.equal(command, "searchSnapshot");
-        options.onCollect?.(state, _args);
+        options.onCollect?.(state, _args, tabs.get(id).linkedBrowser);
         const offset = options.pagedWindow ? (_args.offset ?? 0) : 0;
         const items = options.pagedWindow
           ? state.items.slice(offset, offset + 100)
@@ -935,4 +938,52 @@ test("a user takeover refuses buffered results too and preserves the tab", async
     "search_target_changed",
   );
   assert.equal((await h.call("close", first.searchId)).closed, false);
+});
+
+test("search renders only its background operation and restores activity after success or failure", async () => {
+  for (const failure of [false, true]) {
+    let reads = 0;
+    const h = harness({
+      rendering: true,
+      onCollect: (_state, _args, browser) => {
+        reads++;
+        assert.equal(browser.docShellIsActive, true);
+        assert.equal(h.win.gBrowser.selectedTab.unrelated, true);
+        if (failure) {
+          throw Object.assign(new Error("Broken fixture"), {
+            code: "search_adapter_broken",
+          });
+        }
+      },
+    });
+    const result = await h.start();
+    assert.ok(reads > 0);
+    const data = result.structuredContent ?? result;
+    assert.equal(
+      failure ? data.error.code : data.status,
+      failure ? "search_adapter_broken" : "ready",
+    );
+    const browser = h.tabs.get(data.tabId).linkedBrowser;
+    assert.equal(browser.docShellIsActive, false);
+    assert.equal(browser.renderLayers, false);
+    if (!failure) {
+      await h.call("next", data.searchId);
+      assert.equal(browser.docShellIsActive, false);
+    }
+    h.provider.destroy();
+  }
+});
+
+test("a tab selected during collection retains its active rendering and ownership", async () => {
+  const h = harness({
+    rendering: true,
+    onCollect: () => {
+      h.win.gBrowser.selectedTab = [...h.tabs.values()][0];
+    },
+  });
+  const result = await h.start();
+  const data = result.structuredContent;
+  assert.equal(data.error.code, "search_target_changed");
+  assert.equal(h.tabs.get(data.tabId).linkedBrowser.docShellIsActive, true);
+  assert.equal((await h.call("close", data.searchId)).closed, false);
 });

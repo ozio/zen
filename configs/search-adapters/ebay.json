@@ -4,31 +4,18 @@
     "id": "ebay",
     "name": "eBay",
     "version": 1,
-    "origins": [
-      "https://www.ebay.com",
-      "https://ebay.com"
-    ],
-    "paths": [
-      "/sch",
-      "/splashui",
-      "/signin"
-    ],
+    "origins": ["https://www.ebay.com", "https://ebay.com"],
+    "paths": ["/sch", "/splashui", "/signin"],
     "rows": ".srp-results .s-card[data-listingid]:has(.s-card__title), .srp-results .s-item[data-listingid]:has(.s-item__title)",
     "fields": {
       "id": {
         "attribute": "data-listingid"
       },
       "title": {
-        "selector": [
-          ".s-card__title .su-styled-text",
-          ".s-item__title"
-        ]
+        "selector": [".s-card__title .su-styled-text", ".s-item__title"]
       },
       "url": {
-        "selector": [
-          "a:has(.s-card__title)",
-          ".s-item__link"
-        ],
+        "selector": ["a:has(.s-card__title)", ".s-item__link"],
         "attribute": "href"
       },
       "priceText": {
@@ -38,17 +25,11 @@
         ]
       },
       "image": {
-        "selector": [
-          "img.s-card__image",
-          ".s-item__image-img"
-        ],
+        "selector": ["img.s-card__image", ".s-item__image-img"],
         "attribute": "src"
       },
       "snippet": {
-        "selector": [
-          ".s-card__subtitle",
-          ".s-item__subtitle"
-        ]
+        "selector": [".s-card__subtitle", ".s-item__subtitle"]
       },
       "oldPrice": {
         "selector": ".s-card__attribute-row:has(.s-card__price) .strikethrough"
@@ -56,10 +37,7 @@
     },
     "ready": ".srp-results",
     "empty": ".srp-save-null-search,.srp-river-answer--REWRITE_START",
-    "emptyText": [
-      "No exact matches found",
-      "No results found"
-    ],
+    "emptyText": ["No exact matches found", "No results found"],
     "challenge": "#captcha_form,form[action*=\"captcha\"],iframe[src*=\"captcha\"]",
     "pagination": {
       "next": "a.pagination__next",
@@ -68,5 +46,5 @@
       "pages": "a.pagination__item"
     }
   },
-  "transformSource": "rows => rows.map(row => { const u=new URL(row.url);const m=u.pathname.match(/\\/itm\\/(?:[^/]+\\/)?(\\d+)/);return {...row,url:m?\"https://www.ebay.com/itm/\"+m[1]:row.url,priceText:row.oldPrice&&row.priceText.endsWith(row.oldPrice)?row.priceText.slice(0,-row.oldPrice.length).trim():row.priceText,title:row.title.replace(/Opens in a new window or tab/g,\"\").trim()}; })"
+  "transformSource": "rows => rows.filter(row => row.title && row.url).map(row => { const u=new URL(row.url);const m=u.pathname.match(/\\/itm\\/(?:[^/]+\\/)?(\\d+)/);return {...row,url:m?\"https://www.ebay.com/itm/\"+m[1]:row.url,priceText:row.oldPrice&&row.priceText?.endsWith(row.oldPrice)?row.priceText.slice(0,-row.oldPrice.length).trim():row.priceText,title:row.title.replace(/Opens in a new window or tab/g,\"\").trim()}; })"
 }

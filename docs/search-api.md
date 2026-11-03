@@ -71,7 +71,10 @@ Readiness requires extracted cards or an explicit empty state, no configured
 loading indicator and a stable bounded result signature. `load` or
 `readyState: complete` alone is insufficient. Pagination must actually change
 the document, URL or result signature. A timed-out navigation/click is not
-repeated automatically.
+repeated automatically. While an owned operation is running, its background
+browser is allowed to render so sites can hydrate cards, observers and pagers.
+The prior activity/layer state is restored after success, error or cancellation;
+a tab selected by the user remains active and is preserved.
 
 ## Errors
 

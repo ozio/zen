@@ -9,10 +9,7 @@
       "https://images.yandex.ru",
       "https://yandex.com"
     ],
-    "paths": [
-      "/images",
-      "/showcaptcha"
-    ],
+    "paths": ["/images", "/showcaptcha"],
     "rows": ".SerpItem:has(img[alt])",
     "fields": {
       "id": {
@@ -38,5 +35,5 @@
       "next": ".FetchListButton-Button"
     }
   },
-  "transformSource": "rows => rows.map(row => { const url=new URL(row.url,\"https://yandex.ru\");return {...row,type:\"image\",image:url.searchParams.get(\"img_url\")||new URL(row.image,\"https://yandex.ru\").href}; })"
+  "transformSource": "rows => rows.filter(row => row.title && row.url).map(row => { const url=new URL(row.url,\"https://yandex.ru\");return {...row,type:\"image\",image:url.searchParams.get(\"img_url\")||row.image}; })"
 }

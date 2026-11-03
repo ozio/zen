@@ -600,6 +600,7 @@ export class ZenMcpSearchTools {
         const { submission } = prepared;
         aborted(controller.signal);
         stage = "navigation";
+        this.enableRendering(session);
         session.expectedURL = submission.uri.spec;
         this.trackNavigation(session, session.expectedURL);
         // Match native search-bar navigation, including SameSite=Strict auth
@@ -735,6 +736,7 @@ export class ZenMcpSearchTools {
         content: [{ type: "text", text: JSON.stringify(data) }],
       };
     } finally {
+      this.restoreRendering(session);
       clearTimeout(deadlineTimer);
       signal?.removeEventListener("abort", cancel);
       if (session?.running === controller) {
@@ -848,6 +850,7 @@ export class ZenMcpSearchTools {
   }
 
   async collect(session, client, signal, _limit) {
+    this.enableRendering(session);
     const result = await this.service.pageTools.query(
       session.tabId,
       undefined,
@@ -866,6 +869,40 @@ export class ZenMcpSearchTools {
       return this.collect(session, client, signal, _limit);
     }
     return result;
+  }
+
+  enableRendering(session) {
+    const browser = session.tab.linkedBrowser;
+    if (typeof browser.docShellIsActive !== "boolean") {
+      return;
+    }
+    session.rendering ??= {
+      browser,
+      active: browser.docShellIsActive,
+      layers: browser.renderLayers,
+    };
+    // Background documents otherwise defer painting, IntersectionObserver and
+    // hydrated pagers. Activate only this owned operation without selecting it.
+    browser.docShellIsActive = true;
+  }
+
+  restoreRendering(session) {
+    const rendering = session?.rendering;
+    if (!rendering) {
+      return;
+    }
+    session.rendering = null;
+    if (ownerWindow(session.tab)?.gBrowser.selectedTab === session.tab) {
+      return;
+    }
+    try {
+      rendering.browser.docShellIsActive = rendering.active;
+      if (typeof rendering.layers === "boolean") {
+        rendering.browser.renderLayers = rendering.layers;
+      }
+    } catch {
+      // Cancellation may already have destroyed the owned background browser.
+    }
   }
 
   async waitForResults(session, client, signal, limit, timeout, changedFrom) {
