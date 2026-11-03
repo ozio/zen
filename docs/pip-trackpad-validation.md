@@ -1,5 +1,34 @@
 # macOS PiP trackpad candidate validation
 
+## Focused player regression, 3 November 2026
+
+Installed main and packaged Playground source: `7590b34f5c09141a071b54b1ecb8bb8591f1a812`, Zen 1.24b / Firefox 159, macOS 26.6.2 (25G83), ARM64; managed MacOSX26.5 SDK / Clang 22.1.8. The following October report is historical.
+
+Firefox 159 added `NSWindowStyleMaskNonactivatingPanel` to PiP for floating over other applications' fullscreen Spaces. In main `a4a11996`, pan worked but physical pinch failed after clicking the player. Native observations showed both `NSApp.isActive` and the player's key-window state were true. Clearing only that style bit on the synthetic player restored 134 physical pinch samples, and the user confirmed that zoom worked after clicking it. Programmatic pinch had worked before that change, so it was insufficient to detect this regression.
+
+The repair clears the bit only for the key player in the active application with trackpad support enabled, outside fullscreen. Losing key restores the background style. Application activation and per-player preference callbacks reconcile an already open player; destruction removes its callback and observer. No window is raised or activated by this policy.
+
+| Check on the new standalone package | Result |
+|---|---|
+| Full native build, signed base/Playground packages | Passed; base executable SHA256 `407b1f5ffcad9e921614490a4bec49c27df3acd0e6b89589eb1f7bbf4b4687b7` |
+| PiP controller and auto-popout tests | 45 passed, 0 failed |
+| Focused / background window styles | Passed through real key-window transitions; focused player is also main, background bit restored on blur |
+| Native pinch, pan and containment | Passed: 640×360 → 800×450 → 640×360; pan moved the player and ended idle |
+| Controls, dynamic disable/re-enable, fullscreen entry/exit | Passed in the packaged native player |
+| Overlay above a separate native fullscreen application | Passed: inactive/background PiP remained on the active Space and present in the window-server compositor |
+| Source-independent normal launch / restart | Passed with engine and object paths unavailable, privileged automation disabled, independent built-in MCP reconnected |
+| Synthetic cookie, storage, tabs, pinning, Spaces and selection persistence | Passed in the same independently created Playground profile |
+| Extensions and Enpass | Four test extensions retained active versions; uBlock blocking/positive control, Keepa frame and RYD bar verified; real native Enpass greetings/status reply before and after restart |
+| Main installation and normal launch | Passed with original profile; all 2,014 original real tabs/order/relations, Spaces, selection and 11 extensions preserved; installed tree and post-launch signature match the package |
+
+Main was unavailable for 21.724 seconds between exit and the launch request. Backup `2026-11-03T09-24-11.150904_00-00-ff7b297d` was created with previous app `a4a11996` and its profile/registries; rollback preview passed before launch. The user subsequently chose **«Всё ок, очищай»**. This backup and the six older backups have now been deleted with explicit approval; rollback from those snapshots is no longer available. Their small manifests and the cleanup receipt remain as historical evidence.
+
+The package's automated pinch input was generated through Gecko's native test API and the installed Cocoa router. Physical causal A/B was confirmed by the user in the preceding main process. After the final restart the user accepted the result through **«Всё ок, очищай»** in response to the focused-PiP pinch check and cleanup choice. Inactive-application physical pinch remains the previously accepted limitation. Enpass vault unlock/autofill, Linux and Windows were not repeated.
+
+Local evidence: `.zen-local/pip-pinch-regression/`, `.zen-local/compatibility/7590b34f5c09141a071b54b1ecb8bb8591f1a812.json`, `.zen-local/main-post-install.json`. Disposable object/dist files were removed after normal-launch verification: 5.78 GiB allocated, 5.57 GiB observed free-space increase. The approved second cleanup removed 74 payload directories: 26 old base/Playground package pairs, seven app/profile/registry backups and the generated Firefox 157 engine. It reclaimed 41.01 GiB as measured by available disk space (41.30 GiB allocated payloads). Current apps, live profiles, the current package pair, current engine, managed toolchains and small manifests/receipts were preserved; signatures were verified after deletion. The exact whitelist and completed receipt are `.zen-local/cleanup/pip-pinch-plan.json` and `pip-pinch-approved-cleanup.json`.
+
+## October validation
+
 Recorded 9 October 2026. The updated candidate is running in **Zen Playground** after a normal restart. It lowers the corner-fling threshold, adds a 16-pixel inset, restores the cursor at the translated release point and implements mouse release inertia. Daily Zen has not been replaced. Physical trackpad acceptance and ordinary AppKit mouse-drag verification remain open.
 
 ## Exact candidate

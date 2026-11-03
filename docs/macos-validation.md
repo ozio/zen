@@ -2,7 +2,7 @@
 
 Workflow note, 2026-10-12: FoxPilot has been removed by the user. Current validation uses the built-in full Zen MCP with independent main/Playground endpoints and grants. Earlier FoxPilot results below are historical evidence for their original artifacts, not a current prerequisite. See [DEVELOPMENT.md](../DEVELOPMENT.md#native-ui-and-built-in-zen-mcp).
 
-The current installed candidate is `a4a11996e395d31c4822ff2342ba997c8cf51135` (Zen 1.24b / Firefox 159), with browser-backed MCP search and eight configured adapters. See [the current package, main-profile searches and rollback](search-api.md#eight-adapters-in-the-normal-profile-3-november-2026) and [MAIN_UPDATE.md](../MAIN_UPDATE.md). The rest of this document records the earlier initial setup candidate and its original-release rollback.
+The current installed candidate is `7590b34f5c09141a071b54b1ecb8bb8591f1a812` (Zen 1.24b / Firefox 159), fixing physical pinch delivery in the focused PiP player. See [the PiP regression qualification](pip-trackpad-validation.md#focused-player-regression-3-november-2026) and [MAIN_UPDATE.md](../MAIN_UPDATE.md). The eight browser-backed search adapters were verified in the preceding package, as recorded in [the search report](search-api.md#eight-adapters-in-the-normal-profile-3-november-2026). The rest of this document records the earlier initial setup candidate and its original-release rollback.
 
 The personal fork is [ozio/zen](https://github.com/ozio/zen), on `dev`. Its native build is installed at `/Applications/Zen.app` and uses the existing personal profile. The separate `/Applications/Zen Playground.app` runs the managed `.zen-local/profiles/playground` profile. No personal profile, cookies, account state or extension storage were imported into it.
 
