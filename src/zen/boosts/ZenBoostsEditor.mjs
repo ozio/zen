@@ -629,12 +629,12 @@ ${cssSelector} {
     this.zenBoostsParent.sendQuery("ZenBoost:OpenInspector");
   }
 
-  async queryPickerState(name, data) {
+  async queryPickerState(messageName, data) {
     if (this._closed) {
       return null;
     }
     try {
-      return await this.zenBoostsParent.sendQuery(name, data);
+      return await this.zenBoostsParent.sendQuery(messageName, data);
     } catch (error) {
       // Navigation or closing the target tab can destroy its actor after the
       // editor has closed, cancelling a pending reply.

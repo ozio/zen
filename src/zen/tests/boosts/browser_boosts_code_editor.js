@@ -26,7 +26,9 @@ async function openCodeEditor(boost, browser) {
   );
   await editor.document.l10n.ready;
   ok(
-    editor.document.getElementById("zen-boost-magic-theme").getAttribute("tooltiptext"),
+    editor.document
+      .getElementById("zen-boost-magic-theme")
+      .getAttribute("tooltiptext"),
     "The current Space colors control has a translated tooltip"
   );
   editor.boostEditor.onCodeButtonPressed();
