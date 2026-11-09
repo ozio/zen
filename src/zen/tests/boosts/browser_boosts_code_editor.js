@@ -24,6 +24,11 @@ async function openCodeEditor(boost, browser) {
     () => editor.boostEditor?.codeEditorReady,
     "The CSS editor should finish loading"
   );
+  await editor.document.l10n.ready;
+  ok(
+    editor.document.getElementById("zen-boost-magic-theme").getAttribute("tooltiptext"),
+    "The current Space colors control has a translated tooltip"
+  );
   editor.boostEditor.onCodeButtonPressed();
   return editor;
 }

@@ -11,6 +11,7 @@ export class nsZenBoostEditor {
   editorWindow = null;
   openerWindow = null;
   codeEditorReady = false;
+  _closed = false;
 
   static OBSERVERS = [
     "zen-boosts-kill-editor",
@@ -628,25 +629,44 @@ ${cssSelector} {
     this.zenBoostsParent.sendQuery("ZenBoost:OpenInspector");
   }
 
+  async queryPickerState(name, data) {
+    if (this._closed) {
+      return null;
+    }
+    try {
+      return await this.zenBoostsParent.sendQuery(name, data);
+    } catch (error) {
+      // Navigation or closing the target tab can destroy its actor after the
+      // editor has closed, cancelling a pending reply.
+      if (!this._closed) {
+        throw error;
+      }
+      return null;
+    }
+  }
+
   async onUpdateZapButtonVisual() {
-    const actor = this.zenBoostsParent;
     for (const mode of ["zap", "focus"]) {
-      const button = this.doc.getElementById(`zen-boost-${mode}`);
-      const enabled = await actor.sendQuery("ZenBoost:ZapModeEnabled", {
+      const enabled = await this.queryPickerState("ZenBoost:ZapModeEnabled", {
         mode,
       });
-      const any = await actor.sendQuery("ZenBoost:ZapModeAny", { mode });
+      const any = await this.queryPickerState("ZenBoost:ZapModeAny", { mode });
+      if (this._closed) {
+        return;
+      }
+      const button = this.doc.getElementById(`zen-boost-${mode}`);
       button.setAttribute("enabled", enabled || any ? "true" : "false");
     }
   }
 
   async onUpdatePickerButtonVisual() {
-    const pickerButton = this.doc.getElementById("zen-boost-css-picker");
-    const selectEnabled = await this.zenBoostsParent.sendQuery(
+    const selectEnabled = await this.queryPickerState(
       "ZenBoost:SelectorPickerModeEnabled"
     );
-
-    pickerButton.setAttribute("enabled", selectEnabled ? "true" : "false");
+    if (!this._closed) {
+      const pickerButton = this.doc.getElementById("zen-boost-css-picker");
+      pickerButton.setAttribute("enabled", selectEnabled ? "true" : "false");
+    }
   }
 
   onUpdatePickerObserver(data) {
@@ -1689,6 +1709,7 @@ ${cssSelector} {
    * or deletes it if no changes were made (temporary boost).
    */
   handleClose() {
+    this._closed = true;
     this.uninit();
     if (this.currentBoostData != null && this.currentBoostData.changeWasMade) {
       this.saveBoost();

@@ -14,6 +14,7 @@ ChromeUtils.defineESModuleGetters(lazy, {
 
 export class ZenBoostsChild extends JSWindowActorChild {
   #currentSheet = null;
+  #destroyed = false;
   #currentState = ZenBoostsChild.STATES.NONE;
   #preventableEventsAdded = false;
   #zappedElementsTempShown = [];
@@ -79,6 +80,7 @@ export class ZenBoostsChild extends JSWindowActorChild {
   }
 
   didDestroy() {
+    this.#destroyed = true;
     if (this.#currentState === ZenBoostsChild.STATES.ZAP) {
       this.disableZapMode();
     }
@@ -350,13 +352,25 @@ export class ZenBoostsChild extends JSWindowActorChild {
    *
    * @returns {object} Boost data for the current website
    */
-  getWebsiteBoost() {
+  async getWebsiteBoost() {
+    if (this.#destroyed) {
+      return null;
+    }
     const domain = this.#hostWithoutPort;
     if (!domain) {
       return null;
     }
 
-    return this.sendQuery("ZenBoost:GetBoostForDomain", domain);
+    try {
+      return await this.sendQuery("ZenBoost:GetBoostForDomain", domain);
+    } catch (error) {
+      // A reply to the old document can arrive after navigation destroyed its
+      // actor. Preserve real errors while the document is still alive.
+      if (!this.#destroyed) {
+        throw error;
+      }
+      return null;
+    }
   }
 
   /**
@@ -390,6 +404,9 @@ export class ZenBoostsChild extends JSWindowActorChild {
     }
 
     const boost = await this.getWebsiteBoost();
+    if (this.#destroyed) {
+      return;
+    }
 
     if (unloadStyles) {
       this.#unloadCurrentStyleSheet();
