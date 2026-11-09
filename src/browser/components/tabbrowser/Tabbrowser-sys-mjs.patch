@@ -20,15 +20,15 @@ diff --git a/browser/components/tabbrowser/Tabbrowser.sys.mjs b/browser/componen
 +  get zenTabProgressListener() { return TabProgressListener; }
 +
 +  zenGetTabProgressFilter(tab) {
-+    return this.#tabFilters.get(tab);
++    return Tabbrowser.#tabFilters.get(tab);
 +  }
 +
 +  zenGetTabProgressListener(tab) {
-+    return this.#tabListeners.get(tab);
++    return Tabbrowser.#tabListeners.get(tab);
 +  }
 +
 +  zenSetTabProgressListener(tab, listener) {
-+    this.#tabListeners.set(tab, listener);
++    Tabbrowser.#tabListeners.set(tab, listener);
 +  }
 +
 +  get TabStateFlusher() {
