@@ -3,9 +3,12 @@
 
 "use strict";
 
-const { AppUpdater } = ChromeUtils.importESModule(
-  "resource://gre/modules/AppUpdater.sys.mjs"
-);
+// This module is not shipped when the updater is disabled. The tests below
+// still exercise the dialog and its no-updater state in those builds.
+const AppUpdater = AppConstants.MOZ_UPDATER
+  ? ChromeUtils.importESModule("resource://gre/modules/AppUpdater.sys.mjs")
+      .AppUpdater
+  : null;
 
 const kAboutURL =
   "chrome://browser/content/zen-components/windows/zen-about.xhtml";
