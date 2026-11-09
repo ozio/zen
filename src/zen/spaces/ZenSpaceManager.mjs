@@ -1994,9 +1994,9 @@ class nsZenWorkspaces {
     const workspace = this.getActiveWorkspaceFromCache();
     this._organizeWorkspaceStripLocations(workspace, true);
     this.#setAnimatingBackground(false);
-    gZenThemePicker.updateNoise(
-      gZenThemePicker.getGradientForWorkspace(workspace).grain
-    );
+    const { grain, grainTexture } =
+      gZenThemePicker.getGradientForWorkspace(workspace);
+    gZenThemePicker.updateNoise(grain, grainTexture);
   }
 
   async #performWorkspaceChange(

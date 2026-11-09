@@ -377,16 +377,21 @@ test("the background is prepared once per neighbour and refreshed when reversing
   manager.workspaceElement = (uuid) => s.spaces.get(uuid);
   manager.getActiveWorkspaceFromCache = () => s.workspaces[2];
   const noise = [];
+  const grainLayers = [];
   s.context.gZenThemePicker = {
     getGradientForWorkspace: (workspace) => ({
       gradient: workspace.uuid,
       toolbarGradient: workspace.uuid + "-toolbar",
-      grain: 0,
+      grain: workspace.containerTabId / 8,
+      grainTexture: workspace.uuid + "-texture",
     }),
-    updateNoise: (value) => noise.push(value),
+    updateNoise: (grain, texture) => noise.push({ grain, texture }),
+    setGrainLayer: (element, grain, texture, { old }) =>
+      grainLayers.push({ element, grain, texture, old }),
   };
   const current = s.workspaces[2];
   const background = s.nodes.get("zen-browser-background");
+  const toolbarBackground = s.nodes.get("zen-toolbar-background");
   for (const offset of [10, 20, 30]) {
     manager._organizeWorkspaceStripLocations(current, true, offset);
   }
@@ -396,11 +401,31 @@ test("the background is prepared once per neighbour and refreshed when reversing
     ).length,
     1,
   );
+  assert.deepEqual(
+    grainLayers,
+    [background, toolbarBackground].map((element) => ({
+      element,
+      grain: 1 / 8,
+      texture: "space-1-texture",
+      old: true,
+    })),
+    "The next Space's texture is prepared once on each background layer",
+  );
   manager._organizeWorkspaceStripLocations(current, true, -10);
   const gradients = background.writes
     .filter(([name]) => name === "--zen-main-browser-background-old")
     .map(([, value]) => value);
   assert.deepEqual(gradients, ["space-1", "space-3"]);
+  assert.deepEqual(
+    grainLayers.slice(2),
+    [background, toolbarBackground].map((element) => ({
+      element,
+      grain: 3 / 8,
+      texture: "space-3-texture",
+      old: true,
+    })),
+    "Reversing switches both layers to the opposite Space's texture",
+  );
   manager._organizeWorkspaceStripLocations(current, true, 0);
   manager._organizeWorkspaceStripLocations(current, true, -10);
   assert.equal(
@@ -412,10 +437,10 @@ test("the background is prepared once per neighbour and refreshed when reversing
   assert.ok(s.nav.attributes.has("animating-background"));
   manager._resetWorkspaceSwipe();
   assert.ok(!s.nav.attributes.has("animating-background"));
-  assert.equal(
+  assert.deepEqual(
     noise.at(-1),
-    0,
-    "Cancelling restores the current space's grain",
+    { grain: 2 / 8, texture: "space-2-texture" },
+    "Cancelling restores the current Space's grain strength and texture",
   );
   assert.equal(s.spaces.get(current.uuid).style.transform, "translateX(0%)");
 });
