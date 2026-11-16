@@ -122,7 +122,7 @@ export class ZenSpacesSwipe {
   #handleSwipeMayStart(event) {
     const ws = gZenWorkspaces;
 
-    if (ws.privateWindowOrDisabled || ws.isChangingWorkspace) {
+    if (ws.privateWindowOrDisabled) {
       return;
     }
 
@@ -173,6 +173,8 @@ export class ZenSpacesSwipe {
       this.#onSwipeAnimationEnd();
     }
     gZenFolders.cancelPopupTimer();
+    // The strip can't follow the fingers while the last switch still animates it.
+    ws.finishSwitchAnimations();
 
     document.addEventListener("popupshown", this);
 
@@ -210,6 +212,12 @@ export class ZenSpacesSwipe {
     }
     this.#swipeState.workspaceVisualsPrepared = true;
     const ws = gZenWorkspaces;
+    // An edge gesture waits for its direction before moving any Space. A
+    // switch awaiting selection at gesture start may have begun animating in
+    // that gap, so settle it when the drag actually takes over the strip.
+    if (this.#swipeState.allowed.library) {
+      ws.finishSwitchAnimations();
+    }
     // A Library swipe leaves the workspace strips stationary. Avoid changing
     // their inherited input styles and rebuilding every tab at its release.
     // At an edge, wait until the first update determines which panel moves.
@@ -295,7 +303,13 @@ export class ZenSpacesSwipe {
     switch (this.#swipeState.action) {
       case ZenSpacesSwipe.ACTIONS.LIBRARY:
         if (!this.#swipeState.libraryStripReset) {
-          ws._organizeWorkspaceStripLocations(currentWorkspace, true, 0);
+          if (this.#swipeState.workspaceVisualsPrepared) {
+            // Reversing an edge drag can hand the gesture to the Library after
+            // it has already moved the Space and its essentials/background.
+            ws._resetWorkspaceSwipe();
+          } else {
+            ws._organizeWorkspaceStripLocations(currentWorkspace, true, 0);
+          }
           this.#swipeState.libraryStripReset = true;
         }
         lazy.ZenLibrary.swipeProgress(
@@ -392,9 +406,10 @@ export class ZenSpacesSwipe {
         if (
           this.isGestureActive &&
           !this.#swipeState.isCompleting &&
-          !ws.isChangingWorkspace &&
           !ws._animatingChange
         ) {
+          // A finished switch may still be notifying asynchronous listeners.
+          // Only an actual animation can take responsibility for restoring us.
           ws._resetWorkspaceSwipe();
         }
         break;
@@ -430,5 +445,15 @@ export class ZenSpacesSwipe {
 
   get isGestureActive() {
     return this.#swipeState?.isGestureActive;
+  }
+
+  /** Whether the fingers still own the Space visuals, before their release. */
+  get isWorkspaceGestureActive() {
+    return (
+      this.isGestureActive &&
+      !this.#swipeState.isCompleting &&
+      !!this.#swipeState.workspaceVisualsPrepared &&
+      this.#swipeState.action !== ZenSpacesSwipe.ACTIONS.LIBRARY
+    );
   }
 }

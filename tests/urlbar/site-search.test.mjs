@@ -36,9 +36,25 @@ try {
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
+const chromeWindow = { gBrowser: { selectedBrowser: {} } };
+const nodes = [];
+const chromeDocument = {
+  createElementNS(namespace, tag) {
+    const node = { namespace, tag, children: [], listeners: {}, attrs: {},
+      append(...children) { this.children.push(...children); },
+      setAttribute(name, value) { this.attrs[name] = value; },
+      addEventListener(name, action) { this.listeners[name] = action; },
+    };
+    nodes.push(node);
+    return node;
+  },
+};
 class Base {
   constructor() {
-    this.window = { gBrowser: { selectedBrowser: {} } };
+    this.browserWindow = chromeWindow;
+    for (const removed of ["window", "document"]) {
+      Object.defineProperty(this, removed, { get() { throw new Error(`Removed Firefox160 alias: ${removed}`); } });
+    }
     this.inputField = {};
     this.value = "";
     this.view = {
@@ -61,6 +77,8 @@ class Base {
   }
 }
 const context = vm.createContext({
+  window: chromeWindow,
+  document: chromeDocument,
   UrlbarInputBase: Base,
   customElements: { define() {} },
 });
@@ -197,7 +215,7 @@ test("modified Tab, IME, menu navigation, window events and unknown queries reta
       key(
         input,
         "Tab",
-        kind === "window" ? { currentTarget: input.window } : {},
+        kind === "window" ? { currentTarget: chromeWindow } : {},
       ).prevented,
       undefined,
     );
@@ -207,7 +225,29 @@ test("modified Tab, IME, menu navigation, window events and unknown queries reta
 test("a trigger from another tab cannot leak into the current tab", () => {
   const input = harness();
   key(input, "Tab");
-  input.window.gBrowser.selectedBrowser = {};
+  input.browserWindow.gBrowser.selectedBrowser = {};
   key(input, "Escape");
   assert.equal(input.value, "");
+});
+
+test("Firefox160 document API builds the Tab hint and click enters the selected engine", () => {
+  const input = harness();
+  const inserted = [];
+  input._inputContainer = {
+    append(node) { inserted.push(node); },
+    insertBefore(node) { inserted.unshift(node); },
+  };
+  input.inputField.closest = () => ({});
+  input._zenEnsureSiteSearchUI();
+  assert.equal(inserted.length, 2);
+  assert.equal(input._zenSiteSearchHint.tag, "button");
+  assert.equal(input._zenSiteSearchHint.attrs["aria-keyshortcuts"], "Tab");
+  const event = { preventDefault() {}, stopPropagation() {} };
+  input._zenSiteSearchHint.listeners.click(event);
+  assert.equal(input.searchMode.engineName, "Mercury");
+  assert.equal(input.value, "");
+  assert.equal(input._zenSiteSearchChip.children.length, 3);
+  input._zenSiteSearchChip.children[2].listeners.click(event);
+  assert.equal(input.searchMode, null);
+  assert.equal(input.value, "mer");
 });

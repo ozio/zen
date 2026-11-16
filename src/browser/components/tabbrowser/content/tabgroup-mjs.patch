@@ -1,7 +1,7 @@
 diff --git a/browser/components/tabbrowser/content/tabgroup.mjs b/browser/components/tabbrowser/content/tabgroup.mjs
 --- a/browser/components/tabbrowser/content/tabgroup.mjs
 +++ b/browser/components/tabbrowser/content/tabgroup.mjs
-@@ -20,11 +20,11 @@
+@@ -86,11 +86,11 @@
  export class MozTabbrowserTabGroup extends MozXULElement {
    static markup = `
      <vbox class="tab-group-label-container" pack="center">
@@ -16,7 +16,7 @@ diff --git a/browser/components/tabbrowser/content/tabgroup.mjs b/browser/compon
      <vbox class="tab-group-overflow-count-container" pack="center">
        <label class="tab-group-overflow-count" role="button" />
      </vbox>
-@@ -90,21 +90,37 @@
+@@ -145,21 +145,37 @@
    }
 
    connectedCallback() {
@@ -58,7 +58,7 @@ diff --git a/browser/components/tabbrowser/content/tabgroup.mjs b/browser/compon
 
      this._initialized = true;
      this.saveOnWindowClose = true;
-@@ -133,11 +149,14 @@
+@@ -190,11 +206,14 @@
 
      this.#labelContainerElement.addEventListener("mouseover", this);
      this.#labelContainerElement.addEventListener("mouseout", this);
@@ -78,7 +78,7 @@ diff --git a/browser/components/tabbrowser/content/tabgroup.mjs b/browser/compon
 
      this.#updateLabelAriaAttributes();
 
-@@ -148,16 +167,20 @@
+@@ -205,16 +224,20 @@
        ".tab-group-overflow-count"
      );
 
@@ -99,7 +99,7 @@ diff --git a/browser/components/tabbrowser/content/tabgroup.mjs b/browser/compon
    }
 
    resetDefaultGroupName = () => {
-@@ -193,13 +216,21 @@
+@@ -250,13 +273,21 @@
      if (!this.#tabChangeObserver) {
        this.#tabChangeObserver = new window.MutationObserver(mutations => {
          if (!this.tabs.length) {
@@ -120,9 +120,9 @@ diff --git a/browser/components/tabbrowser/content/tabgroup.mjs b/browser/compon
 +            this.remove();
 +          });
            Services.obs.notifyObservers(
-             this,
+             /** @type {nsISupports} */ (this),
              "browser-tabgroup-removed-from-dom"
-@@ -244,7 +275,10 @@
+@@ -301,7 +332,10 @@
          }
        });
      }
@@ -134,7 +134,7 @@ diff --git a/browser/components/tabbrowser/content/tabgroup.mjs b/browser/compon
    }
 
    get color() {
-@@ -350,6 +384,9 @@
+@@ -407,6 +441,9 @@
    }
 
    set collapsed(val) {
@@ -144,7 +144,7 @@ diff --git a/browser/components/tabbrowser/content/tabgroup.mjs b/browser/compon
      if (!!val == this.collapsed) {
        return;
      }
-@@ -369,6 +406,10 @@
+@@ -426,6 +463,10 @@
      gBrowser.tabContainer.previewPanel?.deactivate(this, { force: true });
      const eventName = val ? "TabGroupCollapse" : "TabGroupExpand";
      this.dispatchEvent(new CustomEvent(eventName, { bubbles: true }));
@@ -155,7 +155,7 @@ diff --git a/browser/components/tabbrowser/content/tabgroup.mjs b/browser/compon
 
      let pendingAnimationPromises = this.tabs.flatMap(tab =>
        tab
-@@ -433,7 +474,6 @@
+@@ -492,7 +533,6 @@
          tabGroupName,
        })
        .then(result => {
@@ -163,7 +163,7 @@ diff --git a/browser/components/tabbrowser/content/tabgroup.mjs b/browser/compon
        });
    }
 
-@@ -508,9 +548,6 @@
+@@ -567,9 +607,6 @@
     *
     * @returns {false}
     */
@@ -173,7 +173,7 @@ diff --git a/browser/components/tabbrowser/content/tabgroup.mjs b/browser/compon
 
    /**
     * @returns {null}
-@@ -519,10 +556,10 @@
+@@ -578,10 +615,10 @@
      return null;
    }
 
@@ -187,14 +187,15 @@ diff --git a/browser/components/tabbrowser/content/tabgroup.mjs b/browser/compon
      return null;
    }
 
-@@ -530,20 +567,68 @@
+@@ -589,21 +626,68 @@
     * @returns {MozTabbrowserTab[]}
     */
    get tabs() {
 -    let childrenArray = Array.from(this.children);
 -    for (let i = childrenArray.length - 1; i >= 0; i--) {
--      if (childrenArray[i].tagName == "tab-split-view-wrapper") {
--        childrenArray.splice(i, 1, ...childrenArray[i].tabs);
+-      let child = childrenArray[i];
+-      if (Tabbrowser.isSplitViewWrapper(child)) {
+-        childrenArray.splice(i, 1, ...child.tabs);
 +    // add other group tabs if they are under this group
 +    let childs = Array.from(this.groupContainer?.children ?? []);
 +    const tabsCollect = [];
@@ -204,7 +205,7 @@ diff --git a/browser/components/tabbrowser/content/tabgroup.mjs b/browser/compon
 +        tabsCollect.push(...item.tabs);
        }
      }
--    return childrenArray.filter(node => node.matches("tab"));
+-    return childrenArray.filter(node => Tabbrowser.isTab(node));
 +    return tabsCollect.filter(node => node.matches("tab"));
 +  }
 +
@@ -259,10 +260,10 @@ diff --git a/browser/components/tabbrowser/content/tabgroup.mjs b/browser/compon
    get tabsAndSplitViews() {
 -    return Array.from(this.children).filter(
 +    return Array.from(this.groupContainer?.children ?? []).filter(
-       node => node.matches("tab") || node.tagName == "tab-split-view-wrapper"
+       node => Tabbrowser.isTab(node) || Tabbrowser.isSplitViewWrapper(node)
      );
    }
-@@ -667,9 +752,6 @@
+@@ -727,9 +811,6 @@
          });
        } else {
          if (tabOrSplitView.pinned) {
@@ -272,7 +273,7 @@ diff --git a/browser/components/tabbrowser/content/tabgroup.mjs b/browser/compon
          }
          let tabToMove =
            this.documentGlobal === tabOrSplitView.documentGlobal
-@@ -732,7 +814,7 @@
+@@ -800,7 +881,7 @@
     */
    on_click(event) {
      let isToggleElement =
@@ -281,7 +282,7 @@ diff --git a/browser/components/tabbrowser/content/tabgroup.mjs b/browser/compon
        event.target === this.#overflowCountLabel;
      if (isToggleElement && event.button === 0) {
        event.preventDefault();
-@@ -812,4 +894,5 @@
+@@ -889,4 +970,5 @@
    }
  }
 

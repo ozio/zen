@@ -10,7 +10,7 @@ diff --git a/browser/components/BrowserContentHandler.sys.mjs b/browser/componen
  });
 
  /**
-@@ -672,6 +674,62 @@
+@@ -672,6 +674,65 @@
        }
      }
 
@@ -39,29 +39,32 @@ diff --git a/browser/components/BrowserContentHandler.sys.mjs b/browser/componen
 +      let zenWorkspaceParam = cmdLine.handleFlagWithParam("space", false);
 +      if (zenWorkspaceParam) {
 +        zenCommandLineWorkspaces.set(cmdLine, zenWorkspaceParam);
-+        let targetWin = lazy.BrowserWindowTracker.getTopWindow({
-+          private: false,
-+          allowPopups: false,
-+        });
-+        if (
-+          targetWin?.gZenWorkspaces &&
-+          !targetWin.gZenWorkspaces.privateWindowOrDisabled &&
-+          cmdLine.findFlag("new-window", false) == -1
-+        ) {
-+          targetWin.gZenWorkspaces
-+            .changeWorkspaceFromCommandLine(zenWorkspaceParam)
-+            .catch(console.error);
-+          targetWin.focus();
-+          if (!cmdLine.length) {
-+            cmdLine.preventDefault = true;
++        // Background URL requests carry their Space without selecting/focusing it.
++        if (cmdLine.findFlag("url-background", false) == -1) {
++          let targetWin = lazy.BrowserWindowTracker.getTopWindow({
++            private: false,
++            allowPopups: false,
++          });
++          if (
++            targetWin?.gZenWorkspaces &&
++            !targetWin.gZenWorkspaces.privateWindowOrDisabled &&
++            cmdLine.findFlag("new-window", false) == -1
++          ) {
++            targetWin.gZenWorkspaces
++              .changeWorkspaceFromCommandLine(zenWorkspaceParam)
++              .catch(console.error);
++            targetWin.focus();
++            if (!cmdLine.length) {
++              cmdLine.preventDefault = true;
++            }
++          } else {
++            // Cold start: stash the space so the first window that
++            // restores picks it up, and let normal startup open that window.
++            Services.prefs.setStringPref(
++              "zen.workspaces.cmdline-initial-workspace",
++              zenWorkspaceParam
++            );
 +          }
-+        } else {
-+          // Cold start: stash the space so the first window that
-+          // restores picks it up, and let normal startup open that window.
-+          Services.prefs.setStringPref(
-+            "zen.workspaces.cmdline-initial-workspace",
-+            zenWorkspaceParam
-+          );
 +        }
 +      }
 +    } catch (e) {
@@ -73,8 +76,8 @@ diff --git a/browser/components/BrowserContentHandler.sys.mjs b/browser/componen
      var searchParam = cmdLine.handleFlagWithParam("search", false);
      if (searchParam) {
        doSearch(searchParam, cmdLine);
-@@ -742,6 +800,8 @@
-       "  --new-tab <url>    Open <url> in a new tab.\n" +
+@@ -743,6 +804,8 @@
+       "  --url-background <url> Open <url> in a background tab.\n" +
        "  --data <data-URL>  Open a data: URL.\n" +
        "  --private-window [<url>] Open <url> in a new private window.\n";
 +    info += "  --blank-window [<url>]  Open the new blank window.\n";
@@ -82,7 +85,7 @@ diff --git a/browser/components/BrowserContentHandler.sys.mjs b/browser/componen
      if (AppConstants.platform == "win") {
        info += "  --preferences      Open Options dialog.\n";
      } else {
-@@ -1296,6 +1356,9 @@
+@@ -1297,6 +1360,9 @@
  };
  var gBrowserContentHandler = new nsBrowserContentHandler();
 
@@ -92,7 +95,7 @@ diff --git a/browser/components/BrowserContentHandler.sys.mjs b/browser/componen
  function handURIToExistingBrowser(
    uri,
    location,
-@@ -1308,11 +1371,11 @@
+@@ -1309,11 +1375,13 @@
      return;
    }
 
@@ -102,11 +105,13 @@ diff --git a/browser/components/BrowserContentHandler.sys.mjs b/browser/componen
        uri,
        null,
 -      location,
-+      routed ? Ci.nsIBrowserDOMWindow.OPEN_NEWTAB : location,
++      routed && location != Ci.nsIBrowserDOMWindow.OPEN_NEWTAB_BACKGROUND
++        ? Ci.nsIBrowserDOMWindow.OPEN_NEWTAB
++        : location,
        Ci.nsIBrowserDOMWindow.OPEN_EXTERNAL |
          (forceAllowDataURI
            ? Ci.nsIBrowserDOMWindow.OPEN_FORCE_ALLOW_DATA_URI
-@@ -1329,8 +1392,22 @@
+@@ -1330,8 +1398,22 @@
      private: allowPrivate,
    });
 
@@ -130,20 +135,17 @@ diff --git a/browser/components/BrowserContentHandler.sys.mjs b/browser/componen
      return;
    }
 
-@@ -1737,6 +1814,16 @@
+@@ -1765,6 +1847,13 @@
      }
 
-     if (urilist.length) {
+     if (urls.length) {
 +      // Cold launches and batches use the same routing path as running Zen.
-+      if (urilist.some(uri => uri.schemeIs("https") || uri.schemeIs("http"))) {
-+        for (let i = 0; i < urilist.length; i++) {
-+          handURIToExistingBrowser(
-+            urilist[i], Ci.nsIBrowserDOMWindow.OPEN_DEFAULTWINDOW, cmdLine,
-+            false, principalList[i] ?? lazy.gSystemPrincipal
-+          );
++      if (urls.some(({ uri }) => uri.schemeIs("https") || uri.schemeIs("http"))) {
++        for (const { uri, principal, where } of urls) {
++          handURIToExistingBrowser(uri, where, cmdLine, false, principal);
 +        }
 +        return;
 +      }
-       if (
+       let shouldOpenInExistingWindow =
          cmdLine.state != Ci.nsICommandLine.STATE_INITIAL_LAUNCH &&
-         urilist.length == 1
+         urls.filter(

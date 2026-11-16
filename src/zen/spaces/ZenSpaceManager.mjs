@@ -1467,7 +1467,10 @@ class nsZenWorkspaces {
     }
   }
 
-  saveWorkspace(workspaceData, { insertAfterId = null } = {}) {
+  saveWorkspace(
+    workspaceData,
+    { insertAfterId = null, insertBeforeId = null } = {}
+  ) {
     if (this.privateWindowOrDisabled) {
       return;
     }
@@ -1475,11 +1478,16 @@ class nsZenWorkspaces {
     const index = workspacesData.findIndex(
       ws => ws.uuid === workspaceData.uuid
     );
+    const insertBeforeIndex = insertBeforeId
+      ? workspacesData.findIndex(ws => ws.uuid === insertBeforeId)
+      : -1;
     const insertAfterIndex = insertAfterId
       ? workspacesData.findIndex(ws => ws.uuid === insertAfterId)
       : -1;
     if (index !== -1) {
       workspacesData[index] = workspaceData;
+    } else if (insertBeforeIndex !== -1) {
+      workspacesData.splice(insertBeforeIndex, 0, workspaceData);
     } else if (insertAfterIndex !== -1) {
       workspacesData.splice(insertAfterIndex + 1, 0, workspaceData);
     } else {
@@ -1539,8 +1547,7 @@ class nsZenWorkspaces {
   get shouldShowContainers() {
     return (
       !this.isPrivateWindow &&
-      Services.prefs.getBoolPref("privacy.userContext.ui.enabled") &&
-      !!ContextualIdentityService.getPublicIdentities().length
+      Services.prefs.getBoolPref("privacy.userContext.ui.enabled")
     );
   }
 
@@ -1663,7 +1670,12 @@ class nsZenWorkspaces {
     const previousWorkspace = this.getActiveWorkspace();
     document.documentElement.setAttribute("zen-creating-workspace", "true");
     await this.createAndSaveWorkspace("Space", undefined, false, 0, {
-      insertAfterId: previousWorkspace?.uuid,
+      insertAfterId: !gZenVerticalTabsManager._prefsRightSide
+        ? previousWorkspace?.uuid
+        : null,
+      insertBeforeId: gZenVerticalTabsManager._prefsRightSide
+        ? previousWorkspace?.uuid
+        : null,
       beforeChangeCallback: async workspace => {
         createForm = document.createXULElement("zen-workspace-creation");
         createForm.setAttribute("workspace-id", workspace.uuid);
@@ -1964,9 +1976,7 @@ class nsZenWorkspaces {
     if (!this.workspaceEnabled) {
       return workspace;
     }
-    this.#currentSpaceSwitchContext.animations.forEach(animation => {
-      animation.complete();
-    });
+    this.finishSwitchAnimations();
     await this.#currentSpaceSwitchContext.promise;
     let { resolve, promise } = Promise.withResolvers();
     this.#currentSpaceSwitchContext = {
@@ -1986,6 +1996,12 @@ class nsZenWorkspaces {
     return workspace;
   }
 
+  finishSwitchAnimations() {
+    this.#currentSpaceSwitchContext.animations.forEach(animation => {
+      animation.complete();
+    });
+  }
+
   _cancelSwipeAnimation() {
     return this.#animateTabs(this.getActiveWorkspaceFromCache(), true);
   }
@@ -1993,6 +2009,13 @@ class nsZenWorkspaces {
   _resetWorkspaceSwipe() {
     const workspace = this.getActiveWorkspaceFromCache();
     this._organizeWorkspaceStripLocations(workspace, true);
+    this.resetEssentialsPosition();
+    for (const element of [
+      lazy.browserBackgroundElement,
+      lazy.toolbarBackgroundElement,
+    ]) {
+      element.style.setProperty("--zen-background-opacity", "1");
+    }
     this.#setAnimatingBackground(false);
     const { grain, grainTexture } =
       gZenThemePicker.getGradientForWorkspace(workspace);
@@ -2332,6 +2355,15 @@ class nsZenWorkspaces {
       onInit = false,
     } = {}
   ) {
+    // Selection can finish after a new drag began, before the old switch had
+    // registered any animations for finishSwitchAnimations() to complete.
+    // Preserve selection while leaving that drag in charge of the visuals.
+    if (this._swipeManager?.isWorkspaceGestureActive) {
+      if (tabToSelect != gBrowser.selectedTab && !onInit) {
+        gBrowser.selectedTab = tabToSelect;
+      }
+      return;
+    }
     gZenUIManager.tabsWrapper.style.scrollbarWidth = "none";
     const kGlobalAnimationDuration =
       Services.prefs.getIntPref("zen.workspaces.switch-animation-duration") /
@@ -2549,21 +2581,31 @@ class nsZenWorkspaces {
       console.error
     );
     this.#currentSpaceSwitchContext.animations = [];
-    this.#setAnimatingBackground(false);
+    // Completing a previous switch resolves its promise after a new swipe can
+    // already have painted. That swipe now owns the essentials and background,
+    // just as it owns the strip in #updateWorkspaceState. A Library-only swipe
+    // leaves those visuals alone, so the old switch still cleans them up.
+    const swipeOwnsWorkspaceVisuals =
+      this._swipeManager?.isWorkspaceGestureActive;
+    if (!swipeOwnsWorkspaceVisuals) {
+      this.#setAnimatingBackground(false);
+    }
     for (const element of document.querySelectorAll(
       "zen-workspace[workspace-transition]"
     )) {
       element.removeAttribute("workspace-transition");
     }
     if (shouldAnimate) {
-      for (const data of essentialsAnimData) {
-        if (this.creatingWorkspaceId && data.finalOffset) {
-          // The space being created has no essentials of its own, leave the
-          // ones we just slid away parked off screen instead of snapping them
-          // back under the creation form.
-          continue;
+      if (!swipeOwnsWorkspaceVisuals) {
+        for (const data of essentialsAnimData) {
+          if (this.creatingWorkspaceId && data.finalOffset) {
+            // The space being created has no essentials of its own, leave the
+            // ones we just slid away parked off screen instead of snapping them
+            // back under the creation form.
+            continue;
+          }
+          data.element.style.removeProperty("transform");
         }
-        data.element.style.removeProperty("transform");
       }
       this._alwaysAnimatePaddingTop = true;
       this.updateTabsContainers();
@@ -2742,7 +2784,10 @@ class nsZenWorkspaces {
         onInit,
       }
     );
-    this._organizeWorkspaceStripLocations(workspace, true);
+    // A swipe that took over from this switch is dragging the strip now.
+    if (!this._swipeManager?.isGestureActive) {
+      this._organizeWorkspaceStripLocations(workspace, true);
+    }
     gZenUIManager.tabsWrapper.style.scrollbarWidth = "";
 
     // Notify listeners
@@ -2909,9 +2954,11 @@ class nsZenWorkspaces {
     icon = undefined,
     dontChange = false,
     containerTabId = 0,
-    // beforeChangeCallback runs before changing workspace, insertAfterId places
-    // the new space right after an existing one instead of at the end.
-    { beforeChangeCallback = null, insertAfterId = null } = {}
+    {
+      beforeChangeCallback = null,
+      insertAfterId = null,
+      insertBeforeId = null,
+    } = {}
   ) {
     if (!this.workspaceEnabled) {
       return null;
@@ -2932,7 +2979,7 @@ class nsZenWorkspaces {
       this.#createWorkspaceTabsSection(workspaceData, extraTabs);
       this._organizeWorkspaceStripLocations(workspaceData);
     }
-    this.saveWorkspace(workspaceData, { insertAfterId });
+    this.saveWorkspace(workspaceData, { insertAfterId, insertBeforeId });
     if (!dontChange) {
       if (beforeChangeCallback) {
         try {
@@ -3105,7 +3152,9 @@ class nsZenWorkspaces {
         const essentialContainer = this.getEssentialsSection(
           workspaceObject.containerTabId
         );
-        const essentialNumChildren = essentialContainer.children.length;
+        const essentialNumChildren = [...essentialContainer.children].filter(
+          child => !child.hasAttribute("zen-drag-placeholder")
+        ).length;
         let essentialHackType = 0;
         if (essentialNumChildren === 6 || essentialNumChildren === 9) {
           essentialHackType = 1;

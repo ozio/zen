@@ -110,6 +110,7 @@ function setup({ count = 6, active = 2, rtl = false, natural = false } = {}) {
     _organizeWorkspaceStripLocations: (...args) => calls.push(args),
     _resetWorkspaceSwipe: () => calls.push([workspaces[active], true, 0]),
     updateTabsContainers() {},
+    finishSwitchAnimations() {},
     changeWorkspaceShortcut: async (...args) => switches.push(args),
   };
   const document = {

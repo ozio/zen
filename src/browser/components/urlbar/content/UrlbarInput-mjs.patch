@@ -85,7 +85,7 @@ index 6f0fe16983c8b65295224c32bd2d71a31a88f0a0..ecac159dc44ada8eb987509ab4db4ee8
 +      return;
 +    }
 +    const make = (tag, className) => {
-+      const node = this.document.createElementNS(
++      const node = document.createElementNS(
 +        "http://www.w3.org/1999/xhtml",
 +        tag
 +      );
@@ -179,7 +179,7 @@ index 6f0fe16983c8b65295224c32bd2d71a31a88f0a0..ecac159dc44ada8eb987509ab4db4ee8
 +
 +  _zenEnterSiteSearch(engine) {
 +    this._zenSiteSearchTrigger = {
-+      browser: this.window.gBrowser.selectedBrowser,
++      browser: this.browserWindow.gBrowser.selectedBrowser,
 +      name: engine.name,
 +      text: this._zenSiteSearchText(),
 +    };
@@ -194,7 +194,7 @@ index 6f0fe16983c8b65295224c32bd2d71a31a88f0a0..ecac159dc44ada8eb987509ab4db4ee8
 +  _zenExitSiteSearch() {
 +    const trigger = this._zenSiteSearchTrigger;
 +    const sameMode =
-+      trigger?.browser === this.window.gBrowser.selectedBrowser &&
++      trigger?.browser === this.browserWindow.gBrowser.selectedBrowser &&
 +      trigger.name === this.searchMode?.engineName;
 +    const text = this.value || (sameMode ? trigger.text : "");
 +    this._zenSiteSearchTrigger = null;
@@ -207,7 +207,7 @@ index 6f0fe16983c8b65295224c32bd2d71a31a88f0a0..ecac159dc44ada8eb987509ab4db4ee8
 +
 +  _on_keydown(event) {
 +    if (
-+      event.currentTarget !== this.window &&
++      event.currentTarget !== window &&
 +      event.target === this.inputField &&
 +      !this.isComposing &&
 +      !event.isComposing &&
