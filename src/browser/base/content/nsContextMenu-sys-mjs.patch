@@ -1,7 +1,7 @@
 diff --git a/browser/base/content/nsContextMenu.sys.mjs b/browser/base/content/nsContextMenu.sys.mjs
 --- a/browser/base/content/nsContextMenu.sys.mjs
 +++ b/browser/base/content/nsContextMenu.sys.mjs
-@@ -35,6 +35,8 @@
+@@ -37,6 +37,8 @@
    TranslationsUtils:
      "chrome://global/content/translations/TranslationsUtils.mjs",
    WebsiteFilter: "resource:///modules/policies/WebsiteFilter.sys.mjs",
@@ -10,7 +10,7 @@ diff --git a/browser/base/content/nsContextMenu.sys.mjs b/browser/base/content/n
  });
 
  import { XPCOMUtils } from "resource://gre/modules/XPCOMUtils.sys.mjs";
-@@ -124,6 +126,9 @@
+@@ -123,6 +125,9 @@
     * @type {Promise<{sourceLanguage: string, targetLanguage: string}>}
     */
    #translationsLangPairPromise;
@@ -19,8 +19,8 @@ diff --git a/browser/base/content/nsContextMenu.sys.mjs b/browser/base/content/n
 +  #pageTranslations = null;
 
    /**
-    * The value of the `main-context-menu-new-feature-badge` l10n string. Fetched
-@@ -365,6 +370,7 @@
+    * Cancels the login lookup for this menu once the menu is gone, so that a
+@@ -356,6 +361,7 @@
    } // setContext
 
    hiding(aXulMenu) {
@@ -28,7 +28,7 @@ diff --git a/browser/base/content/nsContextMenu.sys.mjs b/browser/base/content/n
      if (this.actor) {
        this.actor.hiding();
      }
-@@ -408,6 +414,9 @@
+@@ -399,6 +405,9 @@
      this.initPasswordControlItems();
      this.initTextFragmentItems();
      this.pdfjsContextMenu.initItems();
@@ -38,7 +38,7 @@ diff --git a/browser/base/content/nsContextMenu.sys.mjs b/browser/base/content/n
 
      this.showHideSeparators(aXulMenu);
      if (!aXulMenu.showHideSeparators) {
-@@ -933,6 +942,7 @@
+@@ -925,6 +934,7 @@
 
      this.showAndFormatSearchContextItem();
      this.showTranslateSelectionItem();
@@ -46,8 +46,8 @@ diff --git a/browser/base/content/nsContextMenu.sys.mjs b/browser/base/content/n
      lazy.GenAI.buildAskChatMenu(document.getElementById("context-ask-chat"), {
        browser: this.browser,
        selectionInfo: this.selectionInfo,
-@@ -2684,6 +2694,44 @@
-     lazy.AIWindow.createAITab(this.window, [this.browser.currentURI.spec]);
+@@ -2667,6 +2677,44 @@
+     );
    }
 
 +  /** Add a full-page action only to the page menu, preserving selection menus. */
