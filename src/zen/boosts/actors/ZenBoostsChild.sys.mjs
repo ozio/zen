@@ -7,7 +7,7 @@ const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
   ZapOverlay: "resource:///modules/zen/boosts/ZenZapOverlayChild.sys.mjs",
   SelectorComponent:
-    "resource:///modules/zen/boosts/ZenSelectorComponent.sys.mjs"
+    "resource:///modules/zen/boosts/ZenSelectorComponent.sys.mjs",
 });
 
 export class ZenBoostsChild extends JSWindowActorChild {
@@ -23,7 +23,7 @@ export class ZenBoostsChild extends JSWindowActorChild {
   static STATES = {
     NONE: "none",
     ZAP: "zap",
-    PICKER: "picker"
+    PICKER: "picker",
   };
 
   static OVERLAY_EVENTS = [
@@ -32,7 +32,7 @@ export class ZenBoostsChild extends JSWindowActorChild {
     "pointermove",
     "pointerup",
     "scroll",
-    "resize"
+    "resize",
   ];
 
   // A list of events that will be prevented from
@@ -59,13 +59,13 @@ export class ZenBoostsChild extends JSWindowActorChild {
     "pointerenter",
     "pointerover",
     "pointerout",
-    "pointerleave"
+    "pointerleave",
   ];
 
   // Caching the events in sets for performance
   static ALL_EVENTS_SET = new Set([
     ...ZenBoostsChild.OVERLAY_EVENTS,
-    ...ZenBoostsChild.PREVENTABLE_EVENTS
+    ...ZenBoostsChild.PREVENTABLE_EVENTS,
   ]);
 
   static PREVENTABLE_SET = new Set(ZenBoostsChild.PREVENTABLE_EVENTS);
@@ -362,7 +362,7 @@ export class ZenBoostsChild extends JSWindowActorChild {
       action: "add",
       selector,
       domain,
-      mode
+      mode,
     });
   }
 
@@ -377,7 +377,7 @@ export class ZenBoostsChild extends JSWindowActorChild {
       selector: "*",
       domain,
       mode,
-      selectors
+      selectors,
     });
   }
 
@@ -391,7 +391,7 @@ export class ZenBoostsChild extends JSWindowActorChild {
       action: "remove",
       selector,
       domain,
-      mode
+      mode,
     });
   }
 
