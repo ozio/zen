@@ -109,7 +109,7 @@ index 3b2d308893..df2738d386 100644
      }
 diff --git a/browser/components/sessionstore/test/unit/test_write_json_length_hint.js b/browser/components/sessionstore/test/unit/test_write_json_length_hint.js
 new file mode 100644
-index 0000000000..fd4a44848e
+index 0000000000..d2ca6947e3
 --- /dev/null
 +++ b/browser/components/sessionstore/test/unit/test_write_json_length_hint.js
 @@ -0,0 +1,73 @@
@@ -119,12 +119,12 @@ index 0000000000..fd4a44848e
 +"use strict";
 +
 +const { SessionWriter } = ChromeUtils.importESModule(
-+  "resource:///modules/sessionstore/SessionWriter.sys.mjs"
++  "moz-src:///browser/components/sessionstore/SessionWriter.sys.mjs"
 +);
 +
 +const profd = do_get_profile();
 +const { SessionFile } = ChromeUtils.importESModule(
-+  "resource:///modules/sessionstore/SessionFile.sys.mjs"
++  "moz-src:///browser/components/sessionstore/SessionFile.sys.mjs"
 +);
 +
 +const { updateAppInfo } = ChromeUtils.importESModule(

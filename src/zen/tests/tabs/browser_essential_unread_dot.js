@@ -3,6 +3,14 @@
 
 "use strict";
 
+add_setup(async function enable_unread_dot_for_feature_tests() {
+  // Stable branding defaults this feature off. Exercise the same assertions
+  // on every brand without changing the browser's shipped preference.
+  await SpecialPowers.pushPrefEnv({
+    set: [["zen.theme.essentials-unread-dot", true]],
+  });
+});
+
 async function setTabTitle(tab, title) {
   const titleChanged = BrowserTestUtils.waitForEvent(
     tab,
@@ -64,10 +72,18 @@ add_task(async function test_unread_dot_pref_disabled() {
       set: [["zen.theme.essentials-unread-dot", false]],
     });
     preferenceChanged = true;
+    await TestUtils.waitForCondition(
+      () => !hasUnreadDot(tab),
+      "The preference change updates the chrome media-query styles"
+    );
     ok(!hasUnreadDot(tab), "The disabled preference hides the dot");
 
     await SpecialPowers.popPrefEnv();
     preferenceChanged = false;
+    await TestUtils.waitForCondition(
+      () => hasUnreadDot(tab),
+      "Restoring the preference updates the chrome media-query styles"
+    );
     ok(hasUnreadDot(tab), "Re-enabling the preference restores the dot");
   } finally {
     if (preferenceChanged) {
