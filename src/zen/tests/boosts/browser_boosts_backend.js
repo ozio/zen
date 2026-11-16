@@ -61,6 +61,63 @@ add_task(async function test_boost_applies_on_load() {
   });
 });
 
+add_task(async function test_boost_zoom_after_firefox_restoration() {
+  const url = PAGE + "?boost-first-load-zoom";
+  const originalTab = gBrowser.selectedTab;
+  const tab = BrowserTestUtils.addTab(gBrowser, "about:blank");
+  const browser = tab.linkedBrowser;
+  const context = FullZoom._loadContextFromBrowser(browser);
+  const prefs = Cc["@mozilla.org/content-pref/service;1"].getService(
+    Ci.nsIContentPrefService2
+  );
+  const setSiteZoom = value =>
+    new Promise((resolve, reject) => {
+      prefs.set(url, FullZoom.name, value, context, {
+        handleCompletion: resolve,
+        handleError: reject,
+      });
+    });
+  try {
+    await setSiteZoom(1);
+    updateBoost({ sizeOverride: 1.1 });
+    const zoomRestored = TestUtils.topicObserved(
+      "browser-fullZoom:location-change",
+      subject => subject === browser && browser.currentURI?.spec === url
+    );
+    const loaded = BrowserTestUtils.browserLoaded(browser, false, url);
+    BrowserTestUtils.startLoadingURIString(browser, url);
+    await Promise.all([loaded, zoomRestored]);
+    await TestUtils.waitForCondition(
+      () => Math.abs(ZoomManager.getZoomForBrowser(browser) - 1.1) < 0.001,
+      "The Boost size must override Firefox's restored 100% on first load"
+    );
+
+    await BrowserTestUtils.switchTab(gBrowser, tab);
+    FullZoom.setZoom(1.3, browser);
+    await setSiteZoom(1.3);
+    await BrowserTestUtils.switchTab(gBrowser, originalTab);
+    const tabZoomRestored = TestUtils.topicObserved(
+      "browser-fullZoom:location-change",
+      subject => subject === browser
+    );
+    await BrowserTestUtils.switchTab(gBrowser, tab);
+    await tabZoomRestored;
+    ok(
+      Math.abs(ZoomManager.getZoomForBrowser(browser) - 1.3) < 0.001,
+      "A later tab switch must preserve manual zoom in the same document"
+    );
+  } finally {
+    updateBoost({ sizeOverride: 1 });
+    await BrowserTestUtils.removeTab(tab);
+    await new Promise((resolve, reject) => {
+      prefs.removeByDomainAndName(url, FullZoom.name, context, {
+        handleCompletion: resolve,
+        handleError: reject,
+      });
+    });
+  }
+});
+
 add_task(async function test_boost_follows_edits() {
   await BrowserTestUtils.withNewTab(PAGE, async browser => {
     const bc = browser.browsingContext;

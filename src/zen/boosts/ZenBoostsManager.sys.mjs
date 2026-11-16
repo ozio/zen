@@ -19,7 +19,13 @@ class nsZenBoostsManager {
 
   #file = null;
 
-  static OBSERVED_TOPICS = ["zen-boost-applied", "zen-space-gradient-update"];
+  #sizeOverrideState = new WeakMap();
+
+  static OBSERVED_TOPICS = [
+    "zen-boost-applied",
+    "zen-space-gradient-update",
+    "browser-fullZoom:location-change",
+  ];
 
   constructor() {
     XPCOMUtils.defineLazyPreferenceGetter(
@@ -45,6 +51,9 @@ class nsZenBoostsManager {
     switch (topic) {
       case "zen-boost-applied":
         this.#applySizeOverride(subject);
+        break;
+      case "browser-fullZoom:location-change":
+        this.#finishSizeOverride(subject);
         break;
       case "zen-space-gradient-update":
         this.#syncWorkspaceAccents();
@@ -81,13 +90,53 @@ class nsZenBoostsManager {
   }
 
   #applySizeOverride(windowGlobal) {
-    const domain = windowGlobal.documentURI?.asciiHost;
-    const browser = windowGlobal.browsingContext.top.embedderElement;
-    if (!domain || !browser || !this.registeredBoostForDomain(domain)) {
+    const domain = windowGlobal?.documentURI?.asciiHost;
+    const browser = windowGlobal?.browsingContext?.top?.embedderElement;
+    if (
+      !domain ||
+      !browser ||
+      browser.browsingContext?.currentWindowGlobal !== windowGlobal ||
+      !this.boostsEnabledPref ||
+      Services.appinfo.inSafeMode ||
+      !this.registeredBoostForDomain(domain)
+    ) {
+      return;
+    }
+    let state = this.#sizeOverrideState.get(browser);
+    if (state?.windowGlobal !== windowGlobal) {
+      state = {
+        windowGlobal,
+        // The native backend can apply before the browser leaves about:blank.
+        // Wait for Firefox's normal zoom restoration for this new document.
+        pending:
+          browser.webProgress?.isLoadingDocument ||
+          !browser.currentURI?.equals(windowGlobal.documentURI),
+      };
+      this.#sizeOverrideState.set(browser, state);
+    }
+    if (state.pending) {
       return;
     }
     const { boostData } = this.loadActiveBoostFromStore(domain).boostEntry;
     this.updateBoostSizeOverride(browser, boostData.sizeOverride);
+  }
+
+  #finishSizeOverride(browser) {
+    const state = this.#sizeOverrideState.get(browser);
+    if (!state?.pending) {
+      return;
+    }
+    const windowGlobal = browser.browsingContext?.currentWindowGlobal;
+    if (windowGlobal !== state.windowGlobal) {
+      this.#sizeOverrideState.delete(browser);
+      return;
+    }
+    if (!browser.currentURI?.equals(windowGlobal.documentURI)) {
+      return;
+    }
+    // Consume once per document: a later tab switch must preserve manual zoom.
+    state.pending = false;
+    this.#applySizeOverride(windowGlobal);
   }
 
   updateBoostSizeOverride(browser, sizeOverride, disable = false) {
