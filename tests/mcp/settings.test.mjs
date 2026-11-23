@@ -412,16 +412,22 @@ test("native category, module, include and script package patch apply to Firefox
       readFileSync(join(root, prefRoot, "zen-preferences-links.xhtml"), "utf8"),
       /href="browser\/preferences\/zen-mcp\.ftl"/
     );
-    // The existing Zen registrations remain present after exporting the patch.
-    for (const pane of [
-      "paneZenLooks",
-      "paneZenTabManagement",
-      "paneZenMarketplace",
-    ])
-      assert.ok(js.includes(`register_module("${pane}"`));
-    // Firefox159 hosts shortcut editing in about:keyboard. Keep that upstream
-    // destination while adding the independent MCP settings pane.
-    assert.match(xhtml, /id="category-zen-CKS"\s+href="about:keyboard"/);
+    assert.match(js, /register_module\("paneZenMarketplace", gZenMarketplaceManager\)/);
+    // Zen 1.24.3b moved those three controls into its native Settings window.
+    const settings = join(root, "src/zen/settings");
+    const sidebar = readFileSync(join(settings, "sidebar.inc.xhtml"), "utf8");
+    for (const pane of ["appearance", "tabs", "shortcuts"]) {
+      assert.ok(sidebar.includes(`data-pane="${pane}"`));
+      assert.ok(
+        readFileSync(join(settings, "panes", pane + ".inc.xhtml"), "utf8")
+          .includes(`data-pane="${pane}"`)
+      );
+    }
+    assert.match(sidebar, /data-action="open-mcp-settings"/);
+    assert.match(
+      readFileSync(join(settings, "ZenSettingsWindow.mjs"), "utf8"),
+      /"open-mcp-settings": \(\) => leaveFor\("paneZenMcp"\)/
+    );
     assert.doesNotMatch(js, /register_module\("paneZenCKS"/);
     assert.doesNotMatch(xhtml, /#include zenKeyboardShortcuts\.inc\.xhtml/);
   } finally {

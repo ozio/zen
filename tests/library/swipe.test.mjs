@@ -434,7 +434,7 @@ for (const right of [false, true]) {
       );
       assert.equal(
         s.nodes.get("zen-toast-container").properties.get("transform"),
-        `translateX(${-offset}px)`,
+        `translateY(var(--zen-element-separation)) translateX(${-offset}px)`,
       );
       assert.equal(s.lib.openProgress, 1);
       assert.ok(!s.lib.hasAttribute("transitioning"));

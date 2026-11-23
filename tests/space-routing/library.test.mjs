@@ -81,6 +81,7 @@ function setup() {
     ChromeUtils: {
       defineESModuleGetters(lazy) {
         lazy.gZenSpaceRoutingManager = manager;
+        lazy.ZenLittleWindow = { enabled: false };
         lazy.ZenSpaceRoutingAISettings = class {
           async init() {
             starts++;
