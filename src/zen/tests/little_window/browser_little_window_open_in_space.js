@@ -89,6 +89,7 @@ add_task(
       ],
     });
     const win = await openLittleWindowWithPage();
+  const preexistingTabs = new Set(gBrowser.tabs);
     let destination;
     try {
       Object.defineProperty(ZenWindowSync, "firstSyncedWindow", {
@@ -114,6 +115,11 @@ add_task(
       if (!win.closed) {
         await BrowserTestUtils.closeWindow(win);
       }
+    // The test window is synced, so its adopted tab can leave a mirror in
+    // the original harness window after the destination closes.
+    for (const tab of gBrowser.tabs.filter(tab => !preexistingTabs.has(tab))) {
+      BrowserTestUtils.removeTab(tab);
+    }
       await SpecialPowers.popPrefEnv();
     }
   }

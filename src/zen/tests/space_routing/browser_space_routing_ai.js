@@ -134,8 +134,8 @@ add_task(async function test_rules_are_final_and_first_fallback_tracks_order() {
 
 add_task(async function test_native_external_batch_keeps_each_decision() {
   clearAllRoutes();
-  const { nsDefaultCommandLineHandler } = ChromeUtils.importESModule(
-    "resource:///modules/BrowserContentHandler.sys.mjs"
+  const handler = Cc["@mozilla.org/browser/final-clh;1"].getService(
+    Ci.nsICommandLineHandler
   );
   const source = gZenWorkspaces.getActiveWorkspace();
   let target;
@@ -157,7 +157,7 @@ add_task(async function test_native_external_batch_keeps_each_decision() {
       null,
       Ci.nsICommandLine.STATE_REMOTE_AUTO
     );
-    new nsDefaultCommandLineHandler().handle(cmdLine);
+    handler.handle(cmdLine);
     await TestUtils.waitForCondition(
       () => pending.size === 2,
       "Both native links reached the router"
