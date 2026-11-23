@@ -1,0 +1,15 @@
+diff --git a/widget/nsIWidget.h b/widget/nsIWidget.h
+--- a/widget/nsIWidget.h
++++ b/widget/nsIWidget.h
+@@ -790,6 +790,11 @@
+    */
+   virtual void Resize(const DesktopRect&, bool aRepaint) = 0;
+
++  // Privileged media PiP gesture frames use desktop points without rounding.
++  virtual bool GetZenPiPFrame(DesktopRect& aFrame) { return false; }
++  virtual void SetZenPiPFrame(const DesktopRect& aFrame, bool aReleaseCursor,
++                             bool aHaptic) {}
++
+   /**
+    * Resize the widget so that the inner client area has the given size.
+    *

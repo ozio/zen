@@ -9,16 +9,16 @@ diff --git a/widget/cocoa/nsCocoaWindow.h b/widget/cocoa/nsCocoaWindow.h
 
    nsTouchBar* mTouchBar;
  }
-@@ -88,6 +89,8 @@
-
+@@ -89,6 +90,8 @@
  - (void)setIsAnimationSuppressed:(BOOL)aValue;
  - (BOOL)isAnimationSuppressed;
-+
-+- (void)setZenNeverMain:(BOOL)aValue;
 
++- (void)setZenNeverMain:(BOOL)aValue;
++
  // Returns an autoreleased NSArray containing the NSViews that we consider the
  // "contents" of this window. All views in the returned array are subviews of
-@@ -282,6 +285,10 @@
+ // this window's content view. However, the array may not include all of the
+@@ -281,6 +284,10 @@
        double aDeltaY, double aDeltaZ, nsIWidget::NativeModifiers aModifierFlags,
        uint32_t aAdditionalFlags,
        nsISynthesizedEventCallback* aCallback) override;
@@ -29,11 +29,10 @@ diff --git a/widget/cocoa/nsCocoaWindow.h b/widget/cocoa/nsCocoaWindow.h
    nsresult SynthesizeNativeTouchPoint(
        uint32_t aPointerId, TouchPointerState aPointerState,
        LayoutDeviceIntPoint aPoint, double aPointerPressure,
-@@ -324,6 +331,28 @@
-   nsEventStatus DispatchAPZInputEvent(mozilla::InputData& aEvent);
+@@ -324,6 +331,36 @@
 
    void PerformHapticFeedback(mozilla::HapticFeedbackType aType) override;
-+
+
 +  // Called before AppKit hit-testing, so a moving PiP retains its gesture.
 +  MOZ_CAN_RUN_SCRIPT_BOUNDARY static bool RoutePiPTrackpadEvent(
 +      NSEvent* aEvent, bool aGlobal = false);
@@ -45,7 +44,8 @@ diff --git a/widget/cocoa/nsCocoaWindow.h b/widget/cocoa/nsCocoaWindow.h
 +    Cancel,
 +    MouseStart,
 +    MouseMove,
-+    MouseEnd
++    MouseEnd,
++    LiveResize
 +  };
 +  MOZ_CAN_RUN_SCRIPT_BOUNDARY bool DispatchPiPTrackpadEvent(
 +      PiPTrackpadPhase aPhase, NSEvent* aEvent, NSPoint aScreenPoint);
@@ -54,11 +54,19 @@ diff --git a/widget/cocoa/nsCocoaWindow.h b/widget/cocoa/nsCocoaWindow.h
 +  MOZ_CAN_RUN_SCRIPT_BOUNDARY void BeginPiPMouseDrag();
 +  MOZ_CAN_RUN_SCRIPT_BOUNDARY static void FinishPiPMouseDrag(NSEvent* aEvent);
 +  MOZ_CAN_RUN_SCRIPT_BOUNDARY static void CancelPiPInput();
-+  void FinishPiPTrackpadCursor(bool aRelocate);
-
++  void StartPiPTrackpadCursor(NSPoint aPoint, bool aPinch);
++  void FinishPiPTrackpadCursor();
++  MOZ_CAN_RUN_SCRIPT_BOUNDARY void EndPiPTrackpadGesture(NSEvent* aEvent,
++                                                         NSPoint aPoint);
++  bool GetZenPiPFrame(mozilla::DesktopRect& aFrame) override;
++  void SetZenPiPFrame(const mozilla::DesktopRect& aFrame, bool aReleaseCursor,
++                     bool aHaptic) override;
++  void PiPWillStartLiveResize();
++
    void DispatchDoubleTapGesture(mozilla::TimeStamp aEventTimeStamp,
                                  LayoutDeviceIntPoint aScreenPosition,
-@@ -471,6 +500,10 @@
+                                 mozilla::Modifiers aModifiers);
+@@ -470,6 +507,10 @@
    void SetHideTitlebarSeparator(bool) override;
    bool IsMacTitlebarDirectionRTL() override;
    void SetCustomTitlebar(bool) override;
@@ -69,7 +77,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.h b/widget/cocoa/nsCocoaWindow.h
    void UpdateThemeGeometries(
        const nsTArray<ThemeGeometry>& aThemeGeometries) override;
    void LockAspectRatio(bool aShouldLock) override;
-@@ -685,5 +718,9 @@
+@@ -684,5 +725,9 @@
    // show (e.g. a window created by detaching a tab from a fullscreen window).
    bool mIsInitialFullscreenSuppressed = false;
    bool mWasShown = false;

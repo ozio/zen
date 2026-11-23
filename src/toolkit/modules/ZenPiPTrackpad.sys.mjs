@@ -5,6 +5,7 @@
 import {
   ZenPiPGestureMotion,
   cornerPiPRect,
+  fitPiPRect,
 } from "./ZenPiPGestureMotion.sys.mjs";
 
 const PREF = "zen.pip.trackpad.enabled";
@@ -16,6 +17,7 @@ const NATIVE_PINCH = "MozZenPiPTrackpadPinch";
 const MOUSE_START = "MozZenPiPMouseStart";
 const MOUSE_MOVE = "MozZenPiPMouseMove";
 const MOUSE_END = "MozZenPiPMouseEnd";
+const LIVE_RESIZE = "MozZenPiPLiveResize";
 const CAPTURE_ATTRIBUTE = "zen-pip-trackpad-capture";
 const EXCLUDED_TARGETS =
   "input,select,textarea,[role=slider],#settings,#playbackRateSettings";
@@ -29,7 +31,9 @@ const EVENTS = [
   MOUSE_START,
   MOUSE_MOVE,
   MOUSE_END,
+  LIVE_RESIZE,
   "pointerdown",
+  "keydown",
   "resize",
   "MozDOMFullscreen:Entered",
   "MozDOMFullscreen:Exited",
@@ -43,75 +47,54 @@ export class ZenPiPTrackpad {
     this.prefs = prefs;
     this.destroyed = false;
     this.fullscreenPending = false;
-    this.expectedSize = null;
-    this.resizeRequests = [];
+    this.lastSize = null;
     this.geometryFrame = null;
     this.pendingRect = null;
+    this.pinchLimit = false;
     this.nativeGesture = null;
     this.onMove = onMove;
-    this.motion = new ZenPiPGestureMotion(
-      {
-        now: () => window.performance.now(),
-        readRect: () => ({
-          x: window.screenX,
-          y: window.screenY,
-          width: window.outerWidth,
-          height: window.outerHeight,
-        }),
-        readBounds: () => ({
-          x: window.screen.availLeft,
-          y: window.screen.availTop,
-          width: window.screen.availWidth,
-          height: window.screen.availHeight,
-        }),
-        writeRect: (rect) => {
-          // Retain every fractional input sample, but submit at most one pinch
-          // rectangle per display frame. A native resize and a subsequent move
-          // expose two different centers to AppKit and the remote video.
-          if (this.motion.phase === "pinch") {
-            this.pendingRect = { ...rect };
-            if (this.geometryFrame === null) {
-              this.geometryFrame = window.requestAnimationFrame(() => {
-                this.geometryFrame = null;
-                this.flushGeometry();
-              });
-            }
+    this.reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    this.motion = new ZenPiPGestureMotion({
+      now: () => window.performance.now(),
+      readRect: () => this.readRect(),
+      readBounds: () => this.readBounds(),
+      readScreen: () => ({
+        x: window.screen.left,
+        y: window.screen.top,
+        width: window.screen.width,
+        height: window.screen.height,
+      }),
+      reduceMotion: () => this.reducedMotion.matches,
+      writeRect: (rect) => {
+        if (this.nativeGesture === "pan" || this.nativeGesture === "pinch") {
+          // Keep all input deltas in the model. Present one rectangle per
+          // refresh regardless of how many AppKit events arrived this frame.
+          this.pendingRect = rect;
+          this.geometryFrame ??= window.requestAnimationFrame(() => {
+            this.geometryFrame = null;
+            this.flushGeometry();
+          });
+        } else {
+          this.applyGeometry(rect);
+        }
+      },
+      onPinchLimit: () => {
+        this.pinchLimit = true;
+      },
+      onCursorTarget: (rect) => {
+        this.setNativeFrame(rect, true);
+      },
+      requestFrame: (callback) =>
+        window.requestAnimationFrame((time) => {
+          if (this.enabled && this.sameScreenBounds) {
+            callback(time);
           } else {
-            this.applyGeometry(rect);
+            this.cancelGesture();
           }
-          return rect;
-        },
-        requestFrame: (callback) =>
-          window.requestAnimationFrame((time) => {
-            if (this.enabled && this.sameScreenBounds) {
-              callback(time);
-            } else {
-              this.motion.stop();
-            }
-          }),
-        cancelFrame: (frame) => window.cancelAnimationFrame(frame),
-      },
-      {
-        flingSpeed:
-          Math.max(100, prefs.getIntPref("zen.pip.trackpad.fling-speed", 650)) /
-          1000,
-        flingDistance: Math.max(
-          0,
-          prefs.getIntPref("zen.pip.trackpad.fling-distance", 12),
-        ),
-        snapDuration: prefs.getIntPref(
-          "zen.pip.trackpad.snap-duration-ms",
-          180,
-        ),
-        edgePadding: Math.max(
-          0,
-          prefs.getIntPref("zen.pip.trackpad.edge-padding", 16),
-        ),
-      },
-    );
+        }),
+      cancelFrame: (frame) => window.cancelAnimationFrame(frame),
+    });
 
-    // Other platforms retain their current input behavior until they acquire
-    // their own tested adapter and native lifecycle signals.
     if (platform === "macosx") {
       for (const type of EVENTS) {
         window.addEventListener(type, this, { capture: true, passive: false });
@@ -132,15 +115,27 @@ export class ZenPiPTrackpad {
     );
   }
 
+  readRect() {
+    const { x, y, width, height } = this.window.windowUtils.getZenPiPFrame();
+    return { x, y, width, height };
+  }
+
+  readBounds() {
+    const { availLeft, availTop, availWidth, availHeight } = this.window.screen;
+    return {
+      x: availLeft,
+      y: availTop,
+      width: availWidth,
+      height: availHeight,
+    };
+  }
+
   get sameScreenBounds() {
     const bounds = this.motion.bounds;
-    const screen = this.window.screen;
+    const current = this.readBounds();
     return (
       !bounds ||
-      (screen.availLeft === bounds.x &&
-        screen.availTop === bounds.y &&
-        screen.availWidth === bounds.width &&
-        screen.availHeight === bounds.height)
+      Object.keys(current).every((key) => bounds[key] === current[key])
     );
   }
 
@@ -151,8 +146,8 @@ export class ZenPiPTrackpad {
   }
 
   suspendForFullscreen() {
+    this.cancelGesture(true);
     this.fullscreenPending = true;
-    this.cancelGesture();
   }
 
   resumeAfterFullscreen() {
@@ -160,25 +155,21 @@ export class ZenPiPTrackpad {
     this.cancelGesture();
   }
 
-  applyGeometry(rect) {
-    const width = Math.round(rect.width);
-    const height = Math.round(rect.height);
-    const x = Math.round(rect.x);
-    const y = Math.round(rect.y);
-    if (
-      this.window.outerWidth !== width ||
-      this.window.outerHeight !== height
-    ) {
-      this.expectedSize = { width, height };
-      this.resizeRequests.push(this.expectedSize);
-      if (this.resizeRequests.length > 64) {
-        this.resizeRequests.shift();
-      }
-      // Chrome-only Gecko API: one SetPositionAndSize / AppKit setFrame.
-      this.window.moveResize(x, y, width, height);
-    } else {
-      this.window.moveTo(x, y);
-    }
+  setNativeFrame({ x, y, width, height }, releaseCursor, haptic = false) {
+    return this.window.windowUtils.setZenPiPFrame(
+      x,
+      y,
+      width,
+      height,
+      releaseCursor,
+      haptic,
+    );
+  }
+
+  applyGeometry(rect, haptic) {
+    // The widget updates its AppKit frame synchronously. DOM resize events
+    // can coalesce, so compare against the actual most recent native size.
+    this.lastSize = this.setNativeFrame(rect, false, haptic);
     this.onMove();
   }
 
@@ -188,9 +179,15 @@ export class ZenPiPTrackpad {
       this.geometryFrame = null;
     }
     const rect = this.pendingRect;
+    const haptic = this.pinchLimit;
     this.pendingRect = null;
-    if (rect && this.enabled && this.sameScreenBounds) {
-      this.applyGeometry(rect);
+    this.pinchLimit = false;
+    if (rect && this.enabled) {
+      if (this.sameScreenBounds) {
+        this.applyGeometry(rect, haptic);
+      } else {
+        this.cancelGesture();
+      }
     }
   }
 
@@ -199,14 +196,19 @@ export class ZenPiPTrackpad {
     this.window.document.documentElement.removeAttribute(CAPTURE_ATTRIBUTE);
   }
 
-  cancelGesture() {
+  cancelGesture(fit = false) {
     this.releaseCapture();
     if (this.geometryFrame !== null) {
       this.window.cancelAnimationFrame(this.geometryFrame);
       this.geometryFrame = null;
     }
     this.pendingRect = null;
+    this.pinchLimit = false;
+    const active = this.motion.phase !== "idle";
     this.motion.stop();
+    if (fit && active && this.enabled && this.sameScreenBounds) {
+      this.applyGeometry(fitPiPRect(this.readRect(), this.motion.bounds));
+    }
   }
 
   moveToCorner(dx, dy) {
@@ -214,30 +216,21 @@ export class ZenPiPTrackpad {
       return false;
     }
     this.cancelGesture();
-    this.motion.begin();
-    this.motion.write(
+    const bounds = this.readBounds();
+    const padding = Math.max(
+      0,
+      this.prefs.getIntPref("zen.pip.trackpad.edge-padding", 16),
+    );
+    this.applyGeometry(
       cornerPiPRect(
-        this.motion.rect,
-        this.motion.bounds,
-        this.motion.options.edgePadding,
+        fitPiPRect(this.readRect(), bounds),
+        bounds,
+        padding,
         dx,
         dy,
       ),
     );
-    this.motion.stop();
     return true;
-  }
-
-  observeMousePosition(time) {
-    this.motion.observePosition(
-      {
-        x: this.window.screenX,
-        y: this.window.screenY,
-        width: this.window.outerWidth,
-        height: this.window.outerHeight,
-      },
-      time,
-    );
   }
 
   acceptsInput(event, target = event.target) {
@@ -257,75 +250,46 @@ export class ZenPiPTrackpad {
     if (!event.isTrusted) {
       return;
     }
-    if (event.type === "unload") {
-      this.destroy();
-      return;
-    }
-    if (
-      event.type === "MozDOMFullscreen:Entered" ||
-      event.type === "MozDOMFullscreen:Exited"
-    ) {
-      this.resumeAfterFullscreen();
-      return;
-    }
-    if (event.type === "pointerdown") {
-      this.cancelGesture();
-      this.expectedSize = null;
-      this.resizeRequests = [];
-      return;
-    }
-    if (event.type === "resize") {
-      const matches = (size) =>
-        size &&
-        Math.abs(this.window.outerWidth - size.width) <= 2 &&
-        Math.abs(this.window.outerHeight - size.height) <= 2;
-      const index = this.resizeRequests.findIndex(matches);
-      const owned = index !== -1 || matches(this.expectedSize);
-      if (owned) {
-        if (index !== -1) {
-          this.resizeRequests.splice(0, index + 1);
+    switch (event.type) {
+      case "unload":
+        this.destroy();
+        return;
+      case "MozDOMFullscreen:Entered":
+      case "MozDOMFullscreen:Exited":
+        this.resumeAfterFullscreen();
+        return;
+      case "pointerdown":
+      case LIVE_RESIZE:
+        this.cancelGesture(event.type === "pointerdown");
+        this.lastSize = null;
+        return;
+      case "keydown":
+        if (event.key === "Escape") {
+          this.cancelGesture(true);
         }
-      } else {
-        this.resizeRequests = [];
-        this.expectedSize = null;
-        this.cancelGesture();
-      }
-      // Native aspect/minimum-size constraints are authoritative once reported.
-      // Clamp their actual outer rectangle without replacing the newer target
-      // of a continuous pinch with an intermediate resize acknowledgement.
-      const bounds = this.motion.bounds;
-      if (owned && bounds && this.enabled && this.sameScreenBounds) {
-        const x = Math.max(
-          bounds.x,
-          Math.min(
-            this.window.screenX,
-            bounds.x + bounds.width - this.window.outerWidth,
-          ),
-        );
-        const y = Math.max(
-          bounds.y,
-          Math.min(
-            this.window.screenY,
-            bounds.y + bounds.height - this.window.outerHeight,
-          ),
-        );
-        if (x !== this.window.screenX || y !== this.window.screenY) {
-          this.window.moveTo(Math.round(x), Math.round(y));
-          this.motion.rect.x = x;
-          this.motion.rect.y = y;
+        return;
+      case "resize": {
+        if (!this.enabled || this.motion.phase === "idle") {
+          return;
         }
+        const { width, height } = this.readRect();
+        if (
+          width !== this.lastSize?.width ||
+          height !== this.lastSize?.height ||
+          !this.sameScreenBounds
+        ) {
+          this.cancelGesture();
+        }
+        return;
       }
-      if (!this.sameScreenBounds) {
-        this.cancelGesture();
-      }
-      return;
     }
     if (!this.enabled) {
       return;
     }
     const time = this.window.performance.now();
     switch (event.type) {
-      case MOUSE_START: {
+      case MOUSE_START:
+      case PHASE_START: {
         const target = this.window.document.elementFromPoint(
           event.clientX,
           event.clientY,
@@ -334,12 +298,19 @@ export class ZenPiPTrackpad {
           return;
         }
         this.cancelGesture();
-        this.nativeGesture = "mouse";
+        const type =
+          event.type === MOUSE_START
+            ? "mouse"
+            : event.ctrlKey
+              ? "pinch"
+              : "pan";
+        this.motion.begin(type, { x: event.screenX, y: event.screenY }, time);
+        this.lastSize = this.motion.rect;
+        this.nativeGesture = type;
         this.window.document.documentElement.setAttribute(
           CAPTURE_ATTRIBUTE,
-          "mouse",
+          type,
         );
-        this.motion.begin(time);
         event.preventDefault();
         break;
       }
@@ -352,86 +323,100 @@ export class ZenPiPTrackpad {
           this.cancelGesture();
           return;
         }
-        this.observeMousePosition(time);
+        this.motion.observePosition(this.readRect(), time);
         if (event.type === MOUSE_END) {
           this.releaseCapture();
           this.motion.end(time);
         }
         event.preventDefault();
         break;
-      case PHASE_START:
-        // Cocoa dispatches a cancellable WheelEvent directly to this chrome
-        // document. Claim only an enabled PiP surface, never a slider/panel.
-        // Once claimed, later samples retain this target outside its bounds.
-        if (event.cancelable) {
-          const target = this.window.document.elementFromPoint(
-            event.clientX,
-            event.clientY,
-          );
-          if (!target || !this.acceptsInput(event, target)) {
-            return;
+      case PHASE_END:
+      case PHASE_CANCEL: {
+        const cancelled = event.type === PHASE_CANCEL;
+        if (!this.nativeGesture) {
+          if (cancelled) {
+            this.cancelGesture(true);
+          }
+          return;
+        }
+        if (
+          !this.sameScreenBounds ||
+          (cancelled && this.nativeGesture === "mouse")
+        ) {
+          this.cancelGesture();
+        } else {
+          if (cancelled) {
+            // Discard input that never appeared onscreen.
+            this.pendingRect = null;
+            this.pinchLimit = false;
           }
           this.flushGeometry();
-          this.nativeGesture = event.ctrlKey ? "pinch" : "pan";
-          this.window.document.documentElement.setAttribute(
-            CAPTURE_ATTRIBUTE,
-            this.nativeGesture,
-          );
-          event.preventDefault();
+          // Start the spring at the visible AppKit frame, including any
+          // quantization of the last requested rectangle.
+          this.motion.rect = this.readRect();
+          if (cancelled && this.nativeGesture === "pinch") {
+            this.motion.scale =
+              this.motion.rect.width / this.motion.start.width;
+          }
+          this.releaseCapture();
+          this.motion.end(time, { cancelled });
         }
-        this.motion.begin(time);
+        event.preventDefault();
         break;
-      case PHASE_END:
-        this.flushGeometry();
-        this.releaseCapture();
-        this.motion.end(time);
-        if (event.cancelable) {
-          event.preventDefault();
-        }
-        break;
-      case PHASE_CANCEL:
-        this.cancelGesture();
-        if (event.cancelable) {
-          event.preventDefault();
-        }
-        break;
+      }
       case NATIVE_PAN:
-      case NATIVE_PINCH:
+      case NATIVE_PINCH: {
+        const pinch = event.type === NATIVE_PINCH;
         if (
-          !this.nativeGesture ||
-          this.nativeGesture === "mouse" ||
-          !this.acceptsInput(event) ||
-          (event.type === NATIVE_PINCH) !== (this.nativeGesture === "pinch")
+          this.nativeGesture !== (pinch ? "pinch" : "pan") ||
+          !this.sameScreenBounds ||
+          !this.acceptsInput(event)
         ) {
           return;
         }
-        if (event.type === NATIVE_PINCH) {
-          // AppKit magnification is an incremental scale, not scroll pixels.
+        if (pinch) {
+          // NSEvent magnification is incremental. The model accumulates it
+          // against the original frame and fixed pointer anchor.
           this.motion.pinch(1 + event.deltaY);
         } else {
-          this.motion.pan(-event.deltaX, -event.deltaY, time);
+          this.motion.pan(event.deltaX, event.deltaY, event.detail === 1);
         }
         event.preventDefault();
         event.stopPropagation();
         break;
-      case "wheel":
-        if (!this.acceptsInput(event)) {
+      }
+      case "wheel": {
+        // Keep the existing unphased pixel-wheel path. A native finger
+        // gesture has its own owner and its OS momentum is never reapplied.
+        if (!this.acceptsInput(event) || this.nativeGesture) {
           return;
         }
-        // The OS tail belongs to the completed finger gesture. Own animation
-        // supplies inertia exactly once, and a new native start interrupts it.
         if (!event.mozIsMomentum) {
+          this.cancelGesture();
+          const rect = this.readRect();
+          const bounds = this.readBounds();
           if (event.ctrlKey) {
-            this.motion.pinch(
-              Math.exp(Math.max(-2, Math.min(2, -event.deltaY / 100))),
+            const scale = Math.exp(
+              Math.max(-2, Math.min(2, -event.deltaY / 100)),
             );
+            this.applyGeometry(fitPiPRect(rect, bounds, scale));
           } else {
-            this.motion.pan(-event.deltaX, -event.deltaY, time);
+            this.applyGeometry(
+              fitPiPRect(
+                {
+                  ...rect,
+                  x: rect.x - event.deltaX,
+                  y: rect.y - event.deltaY,
+                },
+                bounds,
+              ),
+            );
           }
         }
         event.preventDefault();
         event.stopPropagation();
         break;
+      }
     }
   }
 
@@ -440,7 +425,6 @@ export class ZenPiPTrackpad {
       return;
     }
     this.destroyed = true;
-    this.resizeRequests = [];
     this.cancelGesture();
     if (this.platform === "macosx") {
       for (const type of EVENTS) {

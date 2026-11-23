@@ -1,0 +1,49 @@
+diff --git a/dom/base/nsDOMWindowUtils.cpp b/dom/base/nsDOMWindowUtils.cpp
+--- a/dom/base/nsDOMWindowUtils.cpp
++++ b/dom/base/nsDOMWindowUtils.cpp
+@@ -1765,6 +1765,45 @@
+ }
+
+ NS_IMETHODIMP
++nsDOMWindowUtils::GetZenPiPFrame(DOMRect** aResult) {
++  nsIWidget* widget = GetWidget();
++  DesktopRect frame;
++  if (!widget || !widget->GetTopLevelWidget()->GetZenPiPFrame(frame)) {
++    return NS_ERROR_NOT_AVAILABLE;
++  }
++  RefPtr rect = new DOMRect(mWindow);
++  rect->SetRect(frame.x, frame.y, frame.width, frame.height);
++  rect.forget(aResult);
++  return NS_OK;
++}
++
++NS_IMETHODIMP
++nsDOMWindowUtils::SetZenPiPFrame(double aX, double aY, double aWidth,
++                                double aHeight, bool aReleaseCursor,
++                                bool aHaptic, DOMRect** aResult) {
++  // Validate before conversion to the widget's desktop coordinate type.
++  if (!(aX >= -1e6 && aX <= 1e6 && aY >= -1e6 && aY <= 1e6 &&
++        aWidth > 0 && aWidth <= 1e6 && aHeight > 0 && aHeight <= 1e6)) {
++    return NS_ERROR_INVALID_ARG;
++  }
++  nsIWidget* widget = GetWidget();
++  if (!widget) {
++    return NS_ERROR_NOT_AVAILABLE;
++  }
++  nsCOMPtr<nsIWidget> topLevel = widget->GetTopLevelWidget();
++  topLevel->SetZenPiPFrame(DesktopRect(aX, aY, aWidth, aHeight), aReleaseCursor,
++                          aHaptic);
++  DesktopRect frame;
++  if (!topLevel->GetZenPiPFrame(frame)) {
++    return NS_ERROR_NOT_AVAILABLE;
++  }
++  RefPtr rect = new DOMRect(mWindow);
++  rect->SetRect(frame.x, frame.y, frame.width, frame.height);
++  rect.forget(aResult);
++  return NS_OK;
++}
++
++NS_IMETHODIMP
+ nsDOMWindowUtils::GetElementBoundingScreenRect(Element* aElement,
+                                                DOMRect** aResult) {
+   NS_ENSURE_ARG_POINTER(aElement);

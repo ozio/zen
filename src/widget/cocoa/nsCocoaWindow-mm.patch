@@ -45,7 +45,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    // https://chromium.googlesource.com/chromium/src.git/+/62.0.3178.1/ui/events/test/cocoa_test_event_utils.mm#38
    CGPoint location = CGEventGetLocation(cgEvent);
    location.y += NSMinY([[mChildView window] frame]);
-@@ -579,9 +586,95 @@
+@@ -579,14 +586,100 @@
 
    NSEvent* event = [NSEvent eventWithCGEvent:cgEvent];
    [event setValue:[mChildView window] forKey:@"_window"];
@@ -55,9 +55,9 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 +  }
 
    CFRelease(cgEvent);
-+  return NS_OK;
-+
-+  NS_OBJC_END_TRY_BLOCK_RETURN(NS_ERROR_FAILURE);
+   return NS_OK;
+
+   NS_OBJC_END_TRY_BLOCK_RETURN(NS_ERROR_FAILURE);
 +}
 +
 +// NSEvent has no public magnify-event factory. This privileged Gecko testing
@@ -70,9 +70,9 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 +  CGFloat mTestMagnification;
 +  NSEventPhase mTestPhase;
 +  NSEventModifierFlags mTestModifiers;
-+}
+ }
 +@end
-+
+
 +@implementation ZenTestMagnifyEvent
 +- (NSEventType)type {
 +  return NSEventTypeMagnify;
@@ -139,10 +139,15 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 +  if (!RoutePiPTrackpadEvent(event) && mChildView) {
 +    [mChildView magnifyWithEvent:event];
 +  }
-   return NS_OK;
-
-   NS_OBJC_END_TRY_BLOCK_RETURN(NS_ERROR_FAILURE);
-@@ -1420,6 +1513,176 @@
++  return NS_OK;
++
++  NS_OBJC_END_TRY_BLOCK_RETURN(NS_ERROR_FAILURE);
++}
++
+ nsresult nsCocoaWindow::SynthesizeNativeTouchPoint(
+     uint32_t aPointerId, TouchPointerState aPointerState,
+     mozilla::LayoutDeviceIntPoint aPoint, double aPointerPressure,
+@@ -1420,6 +1513,184 @@
  }
  @end
 
@@ -223,9 +228,15 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 +static nsCocoaWindow* sPiPMouseOwner = nullptr;
 +static nsCocoaWindow* sPiPCursorOwner = nullptr;
 +static NSPoint sPiPCursorStart;
++static NSPoint sPiPCursorGrab;
 +static NSRect sPiPCursorFrame;
-+static bool sPiPCursorHidden = false;
-+static bool sPiPCursorPanned = false;
++static TimeStamp sPiPCursorStartTime;
++static nsCocoaWindow* sPiPCursorEnding = nullptr;
++static bool sPiPCursorWarped = false;
++static bool sPiPCursorWarpedOnEnd = false;
++// Scoped to a single synchronous setFrame. Normal AppKit live resize and
++// unrelated windows retain their default constraints.
++static NSWindow* sPiPGestureFrameWindow = nil;
 +
 +static void PiPInputEnabledChanged(const char*, void* aClosure) {
 +  if (!Preferences::GetBool("zen.pip.trackpad.enabled", true)) {
@@ -258,10 +269,12 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 +                      nsCocoaWindow::CancelPiPInput();
 +                    }];
 +        // Continue an owned gesture when events escape to another application.
-+        // No keys, touch data or unrelated page content are monitored.
++        // Mouse movement only clears an outstanding cursor transfer. No
++        // keys, touch data or unrelated page content are monitored.
 +        sPiPTrackpadGlobalMonitor = [NSEvent
 +            addGlobalMonitorForEventsMatchingMask:NSEventMaskScrollWheel |
 +                                                  NSEventMaskMagnify |
++                                                  NSEventMaskMouseMoved |
 +                                                  NSEventMaskLeftMouseDown |
 +                                                  NSEventMaskRightMouseDown |
 +                                                  NSEventMaskOtherMouseDown
@@ -319,14 +332,12 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
  void nsCocoaWindow::UpdateWindowDraggingRegion(
      const LayoutDeviceIntRegion& aRegion) {
    // mChildView returns YES from mouseDownCanMoveWindow, so we need to put
-@@ -1449,6 +1712,375 @@
-     [[mChildView window] setMovableByWindowBackground:NO];
-     [[mChildView window] setMovableByWindowBackground:YES];
+@@ -1451,6 +1722,460 @@
    }
-+}
-+
+ }
+
 +void nsCocoaWindow::UnregisterPiPTrackpad() {
-+  FinishPiPTrackpadCursor(false);
++  FinishPiPTrackpadCursor();
 +  if (sPiPMouseOwner == this) sPiPMouseOwner = nullptr;
 +  if (sPiPTrackpadOwner == this) {
 +    sPiPTrackpadOwner = nullptr;
@@ -382,27 +393,116 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 +  NS_OBJC_END_TRY_IGNORE_BLOCK;
 +}
 +
-+void nsCocoaWindow::FinishPiPTrackpadCursor(bool aRelocate) {
-+  if (sPiPCursorOwner != this) return;
-+  if (aRelocate && sPiPCursorPanned && mWindow && !mOnDestroyCalled) {
-+    const NSRect frame = [mWindow frame];
-+    NSPoint target = NSMakePoint(
-+        sPiPCursorStart.x + frame.origin.x - sPiPCursorFrame.origin.x,
-+        sPiPCursorStart.y + frame.origin.y - sPiPCursorFrame.origin.y);
-+    target.x = std::clamp<CGFloat>(target.x, NSMinX(frame), NSMaxX(frame) - 1);
-+    target.y = std::clamp<CGFloat>(target.y, NSMinY(frame), NSMaxY(frame) - 1);
-+    CGWarpMouseCursorPosition(
-+        CGPointMake(target.x, nsCocoaUtils::FlippedScreenY(target.y)));
++void nsCocoaWindow::StartPiPTrackpadCursor(NSPoint aPoint, bool aPinch) {
++  if (aPinch && (sPiPCursorOwner != this || !sPiPCursorWarped)) {
++    if (sPiPCursorOwner) sPiPCursorOwner->FinishPiPTrackpadCursor();
++    return;
 +  }
-+  if (sPiPCursorHidden) CGDisplayShowCursor(kCGDirectMainDisplay);
-+  sPiPCursorHidden = false;
-+  sPiPCursorPanned = false;
++  if (sPiPCursorOwner && sPiPCursorOwner != this) {
++    sPiPCursorOwner->FinishPiPTrackpadCursor();
++  }
++  sPiPCursorOwner = this;
++  sPiPCursorStart = [NSEvent mouseLocation];
++  sPiPCursorGrab = aPoint;
++  sPiPCursorFrame = mWindow.frame;
++  sPiPCursorStartTime = TimeStamp::Now();
++  [NSCursor setHiddenUntilMouseMoves:YES];
++  if (RefPtr<dom::Document> document = GetDocument()) {
++    if (RefPtr<dom::Element> root = document->GetRootElement()) {
++      RefPtr<nsAtom> attr = NS_Atomize("zen-pip-cursor-hidden");
++      root->SetAttr(kNameSpaceID_None, attr, u"true"_ns, false,
++                    dom::IsKnownNewAttr::No);
++    }
++  }
++}
++
++void nsCocoaWindow::FinishPiPTrackpadCursor() {
++  if (sPiPCursorOwner != this) return;
 +  sPiPCursorOwner = nullptr;
++  sPiPCursorWarped = false;
++  [NSCursor setHiddenUntilMouseMoves:NO];
 +  if (RefPtr<dom::Document> document = GetDocument()) {
 +    if (RefPtr<dom::Element> root = document->GetRootElement()) {
 +      RefPtr<nsAtom> attr = NS_Atomize("zen-pip-cursor-hidden");
 +      root->UnsetAttr(kNameSpaceID_None, attr, false);
 +    }
++  }
++}
++
++void nsCocoaWindow::EndPiPTrackpadGesture(NSEvent* aEvent, NSPoint aPoint) {
++  AutoRestore<nsCocoaWindow*> ending(sPiPCursorEnding);
++  sPiPCursorEnding = this;
++  sPiPCursorWarpedOnEnd = false;
++  DispatchPiPTrackpadEvent(PiPTrackpadPhase::End, aEvent, aPoint);
++  if (!sPiPCursorWarpedOnEnd) FinishPiPTrackpadCursor();
++}
++
++bool nsCocoaWindow::GetZenPiPFrame(DesktopRect& aFrame) {
++  if (!mIsPiPTrackpadWindow || !mWindow || mOnDestroyCalled ||
++      mPiPType != PiPType::MediaPiP) {
++    return false;
++  }
++  const NSRect frame = mWindow.frame;
++  aFrame = DesktopRect(NSMinX(frame), nsCocoaUtils::FlippedScreenY(NSMaxY(frame)),
++                       NSWidth(frame), NSHeight(frame));
++  return true;
++}
++
++void nsCocoaWindow::SetZenPiPFrame(const DesktopRect& aFrame,
++                                   bool aReleaseCursor, bool aHaptic) {
++  NS_OBJC_BEGIN_TRY_IGNORE_BLOCK;
++
++  if (!mIsPiPTrackpadWindow || !mWindow || mOnDestroyCalled ||
++      mPiPType != PiPType::MediaPiP || mInFullScreenMode || mInResize ||
++      mWindow.inLiveResize ||
++      !Preferences::GetBool("zen.pip.trackpad.enabled", true)) {
++    return;
++  }
++
++  // Convert desktop points in one step, with no whole-point rounding. The
++  // normal AppKit delegate still updates Gecko bounds, layout and compositor.
++  const NSPoint origin = nsCocoaUtils::GeckoPointToCocoaPoint(aFrame.BottomLeft());
++  const NSRect frame = NSMakeRect(origin.x, origin.y, aFrame.width, aFrame.height);
++  if (aReleaseCursor) {
++    if (sPiPCursorOwner != this || sPiPCursorEnding != this ||
++        !NSEqualPoints([NSEvent mouseLocation], sPiPCursorStart) ||
++        (!sPiPCursorWarped &&
++         (TimeStamp::Now() - sPiPCursorStartTime).ToSeconds() < 0.15)) {
++      return;
++    }
++    const double scaleX = sPiPTrackpadPinch ? NSWidth(frame) / NSWidth(sPiPCursorFrame) : 1;
++    const double scaleY = sPiPTrackpadPinch ? NSHeight(frame) / NSHeight(sPiPCursorFrame) : 1;
++    const NSPoint target = NSMakePoint(
++        NSMinX(frame) + (sPiPCursorGrab.x - NSMinX(sPiPCursorFrame)) * scaleX,
++        NSMinY(frame) + (sPiPCursorGrab.y - NSMinY(sPiPCursorFrame)) * scaleY);
++    if (CGWarpMouseCursorPosition(
++            CGPointMake(target.x, nsCocoaUtils::FlippedScreenY(target.y))) ==
++        kCGErrorSuccess) {
++      sPiPCursorWarpedOnEnd = sPiPCursorWarped = true;
++      [NSCursor setHiddenUntilMouseMoves:YES];
++    }
++    return;
++  }
++
++  AutoRestore<bool> reentrantResizeGuard(mInResize);
++  mInResize = true;
++  if (!NSEqualRects(mWindow.frame, frame)) {
++    AutoRestore<NSWindow*> constrainFrameGuard(sPiPGestureFrameWindow);
++    sPiPGestureFrameWindow = mWindow;
++    [mWindow setFrame:frame display:YES];
++  }
++  if (aHaptic) {
++    PerformHapticFeedback(HapticFeedbackType::ThresholdCrossing);
++  }
++
++  NS_OBJC_END_TRY_IGNORE_BLOCK;
++}
++
++void nsCocoaWindow::PiPWillStartLiveResize() {
++  if (mIsPiPTrackpadWindow) {
++    CancelPiPInput();
++    DispatchPiPTrackpadEvent(PiPTrackpadPhase::LiveResize, nil,
++                             [NSEvent mouseLocation]);
 +  }
 +}
 +
@@ -413,8 +513,8 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 +  sPiPTrackpadFingers = false;
 +  sPiPMouseOwner = nullptr;
 +  const NSPoint point = [NSEvent mouseLocation];
++  if (sPiPCursorOwner) sPiPCursorOwner->FinishPiPTrackpadCursor();
 +  if (trackpad) {
-+    trackpad->FinishPiPTrackpadCursor(false);
 +    trackpad->DispatchPiPTrackpadEvent(PiPTrackpadPhase::Cancel, nil, point);
 +  }
 +  if (mouse)
@@ -522,6 +622,9 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 +    case PiPTrackpadPhase::MouseEnd:
 +      name.AssignLiteral("MozZenPiPMouseEnd");
 +      break;
++    case PiPTrackpadPhase::LiveResize:
++      name.AssignLiteral("MozZenPiPLiveResize");
++      break;
 +  }
 +  nsAutoString modifiers;
 +  NSEventModifierFlags flags = [aEvent modifierFlags];
@@ -535,18 +638,23 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 +  const NSPoint local =
 +      [mChildView convertPoint:[mWindow convertPointFromScreen:aScreenPoint]
 +                      fromView:nil];
-+  const double dx =
-+      aPhase == PiPTrackpadPhase::Pan ? -[aEvent scrollingDeltaX] : 0;
-+  const double dy = aPhase == PiPTrackpadPhase::Pinch ? [aEvent magnification]
-+                    : aPhase == PiPTrackpadPhase::Pan
-+                        ? -[aEvent scrollingDeltaY]
++  // Normalize native scroll direction to finger travel in top-left desktop
++  // coordinates. Tag the last finger sample so it moves the window without
++  // replacing the preceding sample used for release velocity.
++  const bool pan = aPhase == PiPTrackpadPhase::Pan;
++  const double sign = pan && [aEvent isDirectionInvertedFromDevice] ? 1 : -1;
++  const double dx = pan ? sign * [aEvent scrollingDeltaX] : 0;
++  const double dy = pan ? sign * [aEvent scrollingDeltaY]
++                    : aPhase == PiPTrackpadPhase::Pinch
++                        ? [aEvent magnification]
 +                        : 0;
++  const int32_t detail = pan && ([aEvent phase] & NSEventPhaseEnded) ? 1 : 0;
 +  // A dedicated chrome event avoids APZ/remote hit-testing against coordinates
 +  // which are now outside the moving window. It never reaches a web document.
 +  RefPtr<dom::WheelEvent> event =
 +      new dom::WheelEvent(document, nullptr, nullptr);
 +  event->InitWheelEvent(
-+      name, true, true, nullptr, 0, NSToIntRound(aScreenPoint.x),
++      name, true, true, nullptr, detail, NSToIntRound(aScreenPoint.x),
 +      NSToIntRound(nsCocoaUtils::FlippedScreenY(aScreenPoint.y)),
 +      NSToIntRound(local.x), NSToIntRound(local.y), 0, nullptr, modifiers, dx,
 +      dy, 0, 0);
@@ -559,6 +667,13 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 +
 +bool nsCocoaWindow::RoutePiPTrackpadEvent(NSEvent* aEvent, bool aGlobal) {
 +  const NSEventType type = [aEvent type];
++  if (type == NSEventTypeMouseMoved && sPiPCursorOwner) {
++    if (!sPiPTrackpadFingers) {
++      sPiPCursorOwner->FinishPiPTrackpadCursor();
++    } else {
++      sPiPCursorWarped = false;
++    }
++  }
 +  if (!aGlobal && type == NSEventTypeKeyDown && [aEvent keyCode] == 53) {
 +    CancelPiPInput();  // Local Escape cancels a native drag/tracking loop.
 +    return false;
@@ -579,11 +694,12 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 +    sPiPTrackpadOwner = nullptr;
 +    sPiPTrackpadFingers = false;
 +    if (owner && aStopMotion) {
-+      owner->FinishPiPTrackpadCursor(false);
++      owner->FinishPiPTrackpadCursor();
 +      owner->DispatchPiPTrackpadEvent(PiPTrackpadPhase::Cancel, aEvent, point);
 +    }
 +  };
 +  if (click || [NSEvent pressedMouseButtons]) {
++    if (sPiPCursorOwner) sPiPCursorOwner->FinishPiPTrackpadCursor();
 +    cancelOwner();
 +    return false;
 +  }
@@ -598,8 +714,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 +      // not deliver a separate terminal finger event to this application.
 +      RefPtr<nsCocoaWindow> owner(sPiPTrackpadOwner);
 +      sPiPTrackpadFingers = false;
-+      owner->DispatchPiPTrackpadEvent(PiPTrackpadPhase::End, aEvent, point);
-+      owner->FinishPiPTrackpadCursor(true);
++      owner->EndPiPTrackpadGesture(aEvent, point);
 +    }
 +    if ([aEvent momentumPhase] & (NSEventPhaseEnded | NSEventPhaseCancelled)) {
 +      sPiPTrackpadOwner = nullptr;
@@ -643,14 +758,11 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 +    sPiPTrackpadPinch = pinch;
 +    sPiPTrackpadFingers = true;
 +    sPiPTrackpadBegan = phase & NSEventPhaseBegan;
-+    if (!pinch) {
-+      sPiPCursorOwner = candidate;
-+      sPiPCursorStart = point;
-+      sPiPCursorFrame = [candidate->mWindow frame];
-+      sPiPCursorPanned = false;
-+    }
-+  } else if (phase & NSEventPhaseBegan) {
++  }
++
++  if (sPiPTrackpadOwner && (phase & NSEventPhaseBegan)) {
 +    sPiPTrackpadBegan = true;  // Began after MayBegin is the same touch.
++    sPiPTrackpadOwner->StartPiPTrackpadCursor(point, pinch);
 +  }
 +  RefPtr<nsCocoaWindow> owner(sPiPTrackpadOwner);
 +  if (!owner || !sPiPTrackpadFingers || pinch != sPiPTrackpadPinch) {
@@ -660,26 +772,12 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 +    cancelOwner();
 +    return true;
 +  }
-+  const bool hasDelta =
-+      pinch ? [aEvent magnification] != 0
-+            : [aEvent scrollingDeltaX] != 0 || [aEvent scrollingDeltaY] != 0;
-+  if (hasDelta && !pinch && sPiPCursorOwner == owner && !sPiPCursorPanned) {
-+    sPiPCursorPanned = true;
-+    sPiPCursorHidden =
-+        CGDisplayHideCursor(kCGDirectMainDisplay) == kCGErrorSuccess;
-+    if (sPiPCursorHidden) {
-+      if (RefPtr<dom::Document> document = owner->GetDocument()) {
-+        if (RefPtr<dom::Element> root = document->GetRootElement()) {
-+          RefPtr<nsAtom> attr = NS_Atomize("zen-pip-cursor-hidden");
-+          root->SetAttr(kNameSpaceID_None, attr, u"true"_ns, false,
-+                        dom::IsKnownNewAttr::No);
-+        }
-+      }
-+    }
-+  }
-+  if (hasDelta && !owner->DispatchPiPTrackpadEvent(
-+                      pinch ? PiPTrackpadPhase::Pinch : PiPTrackpadPhase::Pan,
-+                      aEvent, point)) {
++  const bool hasSample = pinch ? [aEvent magnification] != 0
++                               : phase & (NSEventPhaseBegan | NSEventPhaseChanged |
++                                          NSEventPhaseEnded);
++  if (hasSample && !owner->DispatchPiPTrackpadEvent(
++                       pinch ? PiPTrackpadPhase::Pinch : PiPTrackpadPhase::Pan,
++                       aEvent, point)) {
 +    cancelOwner();
 +    return false;
 +  }
@@ -687,33 +785,33 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 +  if (phase & NSEventPhaseEnded) {
 +    // Deliver any final nonzero delta first, then release exactly once.
 +    sPiPTrackpadFingers = false;
-+    if (pinch) sPiPTrackpadOwner = nullptr;
-+    owner->DispatchPiPTrackpadEvent(PiPTrackpadPhase::End, aEvent, point);
-+    owner->FinishPiPTrackpadCursor(true);
++    owner->EndPiPTrackpadGesture(aEvent, point);
 +  }
 +  return true;
- }
-
++}
++
  nsEventStatus nsCocoaWindow::DispatchAPZInputEvent(InputData& aEvent) {
-@@ -2140,6 +2772,8 @@
+   APZEventResult result;
+
+@@ -2143,6 +2868,8 @@
+ // Pinch zoom gesture.
  - (void)magnifyWithEvent:(NSEvent*)anEvent {
    NS_OBJC_BEGIN_TRY_IGNORE_BLOCK;
-
-+  nsAutoRetainCocoaObject kungFuDeathGrip(self);
 +
++  nsAutoRetainCocoaObject kungFuDeathGrip(self);
+
    if ([self maybeRollup:anEvent]) {
      return;
-   }
-@@ -2162,6 +2796,8 @@
+@@ -2165,6 +2892,8 @@
+     return;
    }
    mGestureState = eGestureState_MagnifyGesture;
-
-+  RefPtr<nsCocoaWindow> geckoChildDeathGrip(mGeckoChild);
 +
++  RefPtr<nsCocoaWindow> geckoChildDeathGrip(mGeckoChild);
+
    NSPoint locationInWindow =
        nsCocoaUtils::EventLocationForWindow(anEvent, [self window]);
-   ScreenPoint position = ViewAs<ScreenPixel>(
-@@ -2205,7 +2841,7 @@
+@@ -2209,7 +2938,7 @@
                            100.0 * (1.0 - [anEvent magnification]),
                            nsCocoaUtils::ModifiersForEvent(anEvent)};
 
@@ -722,7 +820,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 
    NS_OBJC_END_TRY_IGNORE_BLOCK;
  }
-@@ -2841,6 +3477,7 @@
+@@ -2845,6 +3574,7 @@
    }
 
    NSEventPhase phase = [theEvent phase];
@@ -730,32 +828,30 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    // Fire eWheelOperationStart/End events when 2 fingers touch/release the
    // touchpad.
    if (phase & NSEventPhaseMayBegin) {
-@@ -2855,11 +3492,9 @@
+@@ -2859,11 +3589,9 @@
                      forEvent:theEvent];
    }
 
 -  if (!mGeckoChild) {
--    return;
--  }
++  if (mGeckoChild != geckoChildDeathGrip) {
+     return;
+   }
 -  RefPtr<nsCocoaWindow> geckoChildDeathGrip(mGeckoChild);
 -
-+  if (mGeckoChild != geckoChildDeathGrip) {
-+    return;
-+  }
    NSPoint locationInWindow =
        nsCocoaUtils::EventLocationForWindow(theEvent, [self window]);
 
-@@ -2942,6 +3577,9 @@
+@@ -2945,6 +3673,9 @@
+     wheelEvent.mLineOrPageDeltaY = lineOrPageDelta.y;
      geckoChildDeathGrip->DispatchAPZWheelInputEvent(wheelEvent);
    }
-
++
 +  // Ended can include a last nonzero finger delta: deliver it before release,
 +  // and release synchronously before the OS's subsequent momentum samples.
-+
+
    NS_OBJC_END_TRY_IGNORE_BLOCK;
  }
-
-@@ -3990,7 +4628,9 @@
+@@ -3994,7 +4725,9 @@
  // NSDraggingDestination
  - (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)sender {
    MOZ_LOG(sCocoaLog, LogLevel::Info, ("ChildView draggingUpdated: entered\n"));
@@ -766,7 +862,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
  }
 
  // NSDraggingDestination
-@@ -4006,6 +4646,9 @@
+@@ -4010,6 +4743,9 @@
  - (BOOL)performDragOperation:(id<NSDraggingInfo>)sender {
    nsAutoRetainCocoaObject kungFuDeathGrip(self);
    BOOL handled = [self doDragAction:eDrop sender:sender] != NSDragOperationNone;
@@ -776,13 +872,12 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    NS_IF_RELEASE(mDragService);
    return handled;
  }
-@@ -5059,7 +5702,12 @@
+@@ -5063,7 +5799,12 @@
 
  nsCocoaWindow::~nsCocoaWindow() {
    NS_OBJC_BEGIN_TRY_IGNORE_BLOCK;
--
 +  UnregisterPiPTrackpad();
-+
+
 +  if (mIsBrowserWindow) {
 +    Preferences::UnregisterCallback(ZenWindowVibrancyPrefChanged,
 +                                    "zen.widget.macos.window-vibrancy", this);
@@ -790,7 +885,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    RemoveAllChildren();
    if (mWindow && mWindowMadeHere) {
      CancelAllTransitions();
-@@ -5426,6 +6074,7 @@
+@@ -5430,6 +6171,7 @@
      return;
    }
    mOnDestroyCalled = true;
@@ -798,7 +893,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 
    nsCOMPtr<nsIWidget> kungFuDeathGrip(this);
 
-@@ -5752,7 +6401,9 @@
+@@ -5756,7 +6498,9 @@
      } else {
        NS_OBJC_BEGIN_TRY_IGNORE_BLOCK;
        EnsureFrameIsOnScreen();
@@ -809,7 +904,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
            [mWindow respondsToSelector:@selector(setAnimationBehavior:)]) {
          NSWindowAnimationBehavior behavior;
          if (mIsAnimationSuppressed) {
-@@ -6563,6 +7214,9 @@
+@@ -6567,6 +7311,9 @@
 
  nsresult nsCocoaWindow::DoMakeFullScreen(bool aFullScreen,
                                           bool aUseSystemTransition) {
@@ -819,7 +914,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    if (!mWindow) {
      return NS_OK;
    }
-@@ -7219,6 +7873,15 @@
+@@ -7223,6 +7970,15 @@
 
    mInReportMoveEvent = false;
 
@@ -835,7 +930,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    NS_OBJC_END_TRY_IGNORE_BLOCK;
  }
 
-@@ -8097,6 +8760,9 @@
+@@ -8130,6 +8886,9 @@
  - (void)windowDidBecomeKey:(NSNotification*)aNotification {
    NS_OBJC_BEGIN_TRY_IGNORE_BLOCK;
 
@@ -845,7 +940,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    RollUpPopups();
    ChildViewMouseTracker::ReEvaluateMouseEnterState();
 
-@@ -8117,6 +8783,10 @@
+@@ -8150,6 +8909,10 @@
 
    RollUpPopups(nsIRollupListener::AllowAnimations::No);
 
@@ -856,7 +951,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    ChildViewMouseTracker::ReEvaluateMouseEnterState();
    TextInputHandler::EnsureSecureEventInputDisabled();
 
-@@ -8125,6 +8795,7 @@
+@@ -8158,11 +8921,13 @@
 
  - (void)windowWillMove:(NSNotification*)aNotification {
    RollUpPopups();
@@ -864,12 +959,32 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
  }
 
  - (void)windowWillStartLiveResize:(NSNotification*)aNotification {
-@@ -8314,6 +8985,17 @@
+-  if (mGeckoWindow) {
+-    mGeckoWindow->SaveRestoredBounds();
++  if (RefPtr<nsCocoaWindow> widget = mGeckoWindow) {
++    widget->PiPWillStartLiveResize();
++    widget->SaveRestoredBounds();
    }
-   NSUInteger keep = aStyleMask & NSWindowStyleMaskNonactivatingPanel;
-   return [super _validateStyleMask:(aStyleMask & ~keep)] | keep;
-+}
+ }
+
+@@ -8331,6 +9096,13 @@
+ @end
+
+ @implementation BaseWindow
 +
++- (NSRect)constrainFrameRect:(NSRect)aFrame toScreen:(NSScreen*)aScreen {
++  if (sPiPGestureFrameWindow == self) {
++    return aFrame;
++  }
++  return [super constrainFrameRect:aFrame toScreen:aScreen];
++}
+
+ // AppKit clears NSWindowStyleMaskNonactivatingPanel from any window whose class
+ // is not an NSPanel, in +[NSWindow _validateStyleMask:]. The Picture-in-Picture
+@@ -8349,6 +9121,17 @@
+   return [super _validateStyleMask:(aStyleMask & ~keep)] | keep;
+ }
+
 +- (void)setZenNeverMain:(BOOL)aValue {
 +  mZenNeverMain = aValue;
 +}
@@ -879,6 +994,8 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 +    return NO;
 +  }
 +  return [super canBecomeMainWindow];
- }
-
++}
++
  // The frame of a window is implemented using undocumented NSView subclasses.
+ // We offset the window buttons by overriding the method _closeButtonOrigin on
+ // these frame view classes. The class which is
