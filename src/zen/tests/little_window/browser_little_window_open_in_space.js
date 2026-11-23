@@ -52,3 +52,69 @@ add_task(async function test_little_window_open_in_space_shortcut() {
 
   BrowserTestUtils.removeTab(gBrowser.selectedTab);
 });
+
+add_task(async function test_refused_adoption_keeps_the_source() {
+  const win = await openLittleWindowWithPage();
+  const tab = win.gBrowser.selectedTab;
+  const adoptTab = gBrowser.adoptTab;
+  let attempted = false;
+  try {
+    gBrowser.adoptTab = source => {
+      is(source, tab, "The source tab was offered to the regular window");
+      attempted = true;
+      return null;
+    };
+    is(await win.gZenLittleWindow.openInSpace(), null, "The move was refused");
+    ok(attempted, "The destination actually declined the move");
+    ok(!win.closed, "The little window remains available");
+    is(win.gBrowser.selectedTab, tab, "The page remains in its original tab");
+    is(tab.linkedBrowser.currentURI.spec, TEST_URL, "The page is preserved");
+  } finally {
+    gBrowser.adoptTab = adoptTab;
+    if (!win.closed) {
+      await BrowserTestUtils.closeWindow(win);
+    }
+  }
+});
+
+add_task(
+  async function test_fallback_window_syncs_when_unsynced_is_preferred() {
+    const { ZenWindowSync } = ChromeUtils.importESModule(
+      "resource:///modules/zen/ZenWindowSync.sys.mjs"
+    );
+    await SpecialPowers.pushPrefEnv({
+      set: [
+        ["zen.window-sync.enabled", true],
+        ["zen.window-sync.prefer-unsynced-windows", true],
+      ],
+    });
+    const win = await openLittleWindowWithPage();
+    let destination;
+    try {
+      Object.defineProperty(ZenWindowSync, "firstSyncedWindow", {
+        configurable: true,
+        get: () => null,
+      });
+      destination = await win.gZenLittleWindow.openInSpace();
+      ok(destination && destination !== window, "A new destination opened");
+      ok(
+        destination.gZenWorkspaces.currentWindowIsSyncing,
+        "The destination has synced Spaces"
+      );
+      is(
+        destination.gBrowser.selectedBrowser.currentURI.spec,
+        TEST_URL,
+        "The page moved"
+      );
+    } finally {
+      delete ZenWindowSync.firstSyncedWindow;
+      if (destination && !destination.closed) {
+        await BrowserTestUtils.closeWindow(destination);
+      }
+      if (!win.closed) {
+        await BrowserTestUtils.closeWindow(win);
+      }
+      await SpecialPowers.popPrefEnv();
+    }
+  }
+);

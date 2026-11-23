@@ -102,7 +102,11 @@ add_task(async function test_images_cannot_be_dragged() {
 });
 
 add_task(async function test_firefox_settings_links_close_the_window() {
-  for (const action of ["open-more-settings", "open-mods", "open-mcp-settings"]) {
+  for (const action of [
+    "open-more-settings",
+    "open-mods",
+    "open-mcp-settings",
+  ]) {
     const win = await openSettingsWindow();
     const closed = BrowserTestUtils.domWindowClosed(win);
     await expectFirefoxSettingsTab(() =>

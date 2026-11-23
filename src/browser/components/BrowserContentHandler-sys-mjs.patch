@@ -20,7 +20,7 @@ diff --git a/browser/components/BrowserContentHandler.sys.mjs b/browser/componen
 +        let { uri, principal } = resolveURIInternal(cmdLine, blankWindowParam);
 +        if (shouldLoadURI(uri)) {
 +          let win = openBrowserWindow(cmdLine, principal, uri.spec);
-+          win._zenStartupSyncFlag = 'unsynced';
++          win._zenStartupSyncFlag = "unsynced";
 +          cmdLine.preventDefault = true;
 +        }
 +      }
@@ -30,7 +30,7 @@ diff --git a/browser/components/BrowserContentHandler.sys.mjs b/browser/componen
 +      }
 +      if (cmdLine.handleFlag("blank-window", false)) {
 +        let win = openBrowserWindow(cmdLine, null, null);
-+        win._zenStartupSyncFlag = 'unsynced';
++        win._zenStartupSyncFlag = "unsynced";
 +        cmdLine.preventDefault = true;
 +      }
 +    }
@@ -76,16 +76,17 @@ diff --git a/browser/components/BrowserContentHandler.sys.mjs b/browser/componen
      var searchParam = cmdLine.handleFlagWithParam("search", false);
      if (searchParam) {
        doSearch(searchParam, cmdLine);
-@@ -743,6 +804,8 @@
+@@ -743,6 +804,9 @@
        "  --url-background <url> Open <url> in a background tab.\n" +
        "  --data <data-URL>  Open a data: URL.\n" +
        "  --private-window [<url>] Open <url> in a new private window.\n";
 +    info += "  --blank-window [<url>]  Open the new blank window.\n";
-+    info += "  --space <space> [<url>]  Switch to the space with the given name or UUID, and open <url> in it if given.\n";
++    info +=
++      "  --space <space> [<url>]  Switch to the space with the given name or UUID, and open <url> in it if given.\n";
      if (AppConstants.platform == "win") {
        info += "  --preferences      Open Options dialog.\n";
      } else {
-@@ -1297,6 +1360,9 @@
+@@ -1297,6 +1361,9 @@
  };
  var gBrowserContentHandler = new nsBrowserContentHandler();
 
@@ -95,7 +96,7 @@ diff --git a/browser/components/BrowserContentHandler.sys.mjs b/browser/componen
  function handURIToExistingBrowser(
    uri,
    location,
-@@ -1309,11 +1375,13 @@
+@@ -1309,11 +1376,13 @@
      return;
    }
 
@@ -111,7 +112,7 @@ diff --git a/browser/components/BrowserContentHandler.sys.mjs b/browser/componen
        Ci.nsIBrowserDOMWindow.OPEN_EXTERNAL |
          (forceAllowDataURI
            ? Ci.nsIBrowserDOMWindow.OPEN_FORCE_ALLOW_DATA_URI
-@@ -1330,8 +1398,34 @@
+@@ -1330,8 +1399,42 @@
      private: allowPrivate,
    });
 
@@ -131,11 +132,19 @@ diff --git a/browser/components/BrowserContentHandler.sys.mjs b/browser/componen
 +      lazy.BrowserWindowTracker.getPendingWindow({ private: false }) ||
 +      openBrowserWindow(cmdLine, triggeringPrincipal, "about:blank");
 +    lazy.gZenSpaceRoutingManager
-+      .openExternalURI(uri, readyWindow, openInWindow, zenCommandLineWorkspaces.get(cmdLine), {
-+        allowLittleWindow,
-+        triggeringPrincipal,
-+      })
-+      .catch(() => console.error("[ZenSpaceRouting] External link opening failed"));
++      .openExternalURI(
++        uri,
++        readyWindow,
++        openInWindow,
++        zenCommandLineWorkspaces.get(cmdLine),
++        {
++          allowLittleWindow,
++          triggeringPrincipal,
++        }
++      )
++      .catch(() =>
++        console.error("[ZenSpaceRouting] External link opening failed")
++      );
 +    return;
 +  }
 +
@@ -147,7 +156,7 @@ diff --git a/browser/components/BrowserContentHandler.sys.mjs b/browser/componen
      return;
    }
 
-@@ -1765,6 +1859,17 @@
+@@ -1765,6 +1868,17 @@
      }
 
      if (urls.length) {

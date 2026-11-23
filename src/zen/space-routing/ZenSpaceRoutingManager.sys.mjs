@@ -386,7 +386,9 @@ class nsZenSpaceRoutingManager {
    */
   #isSpaceRoute(route) {
     return (
-      !!route && route !== MOST_RECENT_SPACE_ROUTE && route !== LITTLE_WINDOW_ROUTE
+      !!route &&
+      route !== MOST_RECENT_SPACE_ROUTE &&
+      route !== LITTLE_WINDOW_ROUTE
     );
   }
 
@@ -563,7 +565,9 @@ class nsZenSpaceRoutingManager {
         opensLittleWindow ? FIRST_SPACE_ROUTE : route,
         workspaces.activeWorkspace
       );
-      return opensLittleWindow && allowLittleWindow && lazy.ZenLittleWindow.enabled
+      return opensLittleWindow &&
+        allowLittleWindow &&
+        lazy.ZenLittleWindow.enabled
         ? { spaceId, littleWindow: true }
         : { spaceId };
     };
@@ -702,7 +706,9 @@ class nsZenSpaceRoutingManager {
       }
       if (decision.littleWindow) {
         opened = true;
-        if (this.#openExternalUriInLittleWindow(uri, win, triggeringPrincipal)) {
+        if (
+          this.#openExternalUriInLittleWindow(uri, win, triggeringPrincipal)
+        ) {
           return;
         }
         // An explicit refusal is safe to send to the fallback Space.

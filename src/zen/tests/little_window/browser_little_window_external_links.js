@@ -16,13 +16,16 @@ function openExternalLink(url, openerWindow = window) {
   return gZenSpaceRoutingManager.openExternalURI(
     uri,
     openerWindow,
-    (target, routed) => target.browserDOMWindow.openURI(
-      uri,
-      null,
-      routed ? Ci.nsIBrowserDOMWindow.OPEN_NEWTAB : Ci.nsIBrowserDOMWindow.OPEN_DEFAULTWINDOW,
-      Ci.nsIBrowserDOMWindow.OPEN_EXTERNAL,
-      principal
-    ),
+    (target, routed) =>
+      target.browserDOMWindow.openURI(
+        uri,
+        null,
+        routed
+          ? Ci.nsIBrowserDOMWindow.OPEN_NEWTAB
+          : Ci.nsIBrowserDOMWindow.OPEN_DEFAULTWINDOW,
+        Ci.nsIBrowserDOMWindow.OPEN_EXTERNAL,
+        principal
+      ),
     undefined,
     { allowLittleWindow: true, triggeringPrincipal: principal }
   );

@@ -227,14 +227,22 @@ class nsZenLittleWindowService {
       await workspaces.changeWorkspaceWithID(spaceId);
     }
 
+    let adoptionFailed = false;
     for (const tab of tabs) {
       if (!tab.isConnected || tab.closing) {
         continue;
       }
-      target.gBrowser.adoptTab(tab, {
+      const adopted = target.gBrowser.adoptTab(tab, {
         selectTab: tab === selectedTab || tabs.length == 1,
         spaceId,
+        closeWindowWithLastTab: false,
       });
+      adoptionFailed ||= !adopted;
+    }
+    if (adoptionFailed) {
+      // Keep the source window and any tabs that could not be moved.
+      aLittleWindow.focus();
+      return null;
     }
     target.focus();
     aLittleWindow._zenReturnsToPreviousApplication = false;
@@ -265,7 +273,11 @@ class nsZenLittleWindowService {
    */
   async #openSpacesWindow() {
     const win = await lazy.BrowserWindowTracker.promiseOpenWindow({
-      zenSyncedWindow: true,
+      // BrowserWindowTracker interprets this flag relative to the user's
+      // preferred window type. A saved Space needs a synced window.
+      zenSyncedWindow: !Services.prefs.getBoolPref(
+        "zen.window-sync.prefer-unsynced-windows"
+      ),
     });
     await win.gZenStartup.promiseInitialized;
     return win;
