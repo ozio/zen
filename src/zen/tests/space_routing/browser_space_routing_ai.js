@@ -195,46 +195,74 @@ add_task(async function test_native_external_batch_keeps_each_decision() {
   }
 });
 
+async function openRoutingSettings() {
+  gZenSpaceRoutingManager.openSpaceRoutingSettings(window);
+  const library = document.querySelector("zen-library");
+  await TestUtils.waitForCondition(() => {
+    const prompt = library.querySelector("#sr-ai-prompt");
+    return (
+      !library.hidden &&
+      !library.hasAttribute("transitioning") &&
+      prompt?.value &&
+      library.querySelector("#sr-ai-spaces input")
+    );
+  }, "Traffic Control finished opening");
+  return library;
+}
+
+async function closeRoutingSettings() {
+  const library = document.querySelector("zen-library");
+  if (!library.hidden) {
+    await customElements.get("zen-library").animateProgress(0);
+    await TestUtils.waitForCondition(
+      () => library.hidden && !library.hasAttribute("transitioning"),
+      "The Library finished closing"
+    );
+  }
+}
+
 add_task(
-  async function test_ai_dialog_settings_survive_reopening_and_preview_does_not_open_tabs() {
+  async function test_ai_settings_survive_reopening_without_opening_tabs() {
     clearAllRoutes();
     const originalCount = gBrowser.tabs.length;
-    let dlg = await openRoutingDialog();
     const prompt = "Route engineering links to Work. Synthetic browser test.";
     try {
-      const doc = dlg.document;
-      const input = doc.getElementById("sr-ai-prompt");
+      let library = await openRoutingSettings();
+      const input = library.querySelector("#sr-ai-prompt");
       input.value = prompt;
-      input.dispatchEvent(new dlg.Event("input", { bubbles: true }));
-      await flushEventLoop();
-      Assert.equal((await gZenSpaceRoutingAI.getSettings()).prompt, prompt);
-      doc.getElementById("sr-preview-url").value = "https://example.com/path";
-      doc.getElementById("sr-preview-run").click();
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      await TestUtils.waitForCondition(
+        async () => (await gZenSpaceRoutingAI.getSettings()).prompt === prompt,
+        "The editor saves the prompt"
+      );
+      library.querySelector("#sr-preview-url").value =
+        "https://example.com/path";
+      library.querySelector("#sr-preview-run").click();
       await TestUtils.waitForCondition(
         () =>
-          doc
-            .getElementById("sr-preview-result")
-            .getAttribute("data-l10n-id") === "zen-space-routing-preview-result"
+          library.querySelector("#sr-preview-result").dataset.l10nId ===
+          "zen-space-routing-preview-result",
+        "The preview resolves"
       );
       Assert.equal(
         gBrowser.tabs.length,
         originalCount,
         "Preview does not create a tab"
       );
-      await closeRoutingDialog(dlg);
-      dlg = await openRoutingDialog();
+      await closeRoutingSettings();
+      library = await openRoutingSettings();
       Assert.equal(
-        dlg.document.getElementById("sr-ai-prompt").value,
+        library.querySelector("#sr-ai-prompt").value,
         prompt,
-        "Prompt persists when dialog is reopened"
+        "Prompt persists when the Library reopens"
       );
       Assert.equal(
-        dlg.document.querySelectorAll("#sr-ai-spaces input").length,
+        library.querySelectorAll("#sr-ai-spaces input").length,
         gZenWorkspaces.getWorkspaces().length,
         "All current Spaces are listed automatically"
       );
     } finally {
-      await closeRoutingDialog(dlg);
+      await closeRoutingSettings();
     }
   }
 );
