@@ -187,11 +187,14 @@ export class ZenSpaceRoutingAISettings {
       const reason = await this.doc.l10n.formatValue(
         `zen-space-routing-status-${result.reason}`
       );
+      const destination = result.littleWindow
+        ? await this.doc.l10n.formatValue("library-space-routing-little-window")
+        : target?.name || "—";
       this.doc.l10n.setAttributes(
         this.element("preview-result"),
         "zen-space-routing-preview-result",
         {
-          space: target?.name || "—",
+          space: destination,
           reason,
         }
       );

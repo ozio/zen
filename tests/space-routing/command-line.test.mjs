@@ -41,7 +41,10 @@ for (const where of [flags.OPEN_DEFAULTWINDOW, flags.OPEN_NEWTAB_BACKGROUND]) {
       lazy: {
         PrivateBrowsingUtils: { permanentPrivateBrowsing: false },
         BrowserWindowTracker: { getTopWindow: () => win },
-        gZenSpaceRoutingManager: { openExternalURI(...args) { queued.push(args); return Promise.resolve(); } },
+        gZenSpaceRoutingManager: {
+          takesExternalUrisWithoutWindow: true,
+          openExternalURI(...args) { queued.push(args); return Promise.resolve(); },
+        },
       },
     });
     vm.runInContext(`${nativeOpen}\nthis.open = handURIToExistingBrowser;`, context);
@@ -50,6 +53,8 @@ for (const where of [flags.OPEN_DEFAULTWINDOW, flags.OPEN_NEWTAB_BACKGROUND]) {
     assert.equal(native.length, 0, "No load may happen before routing resolves its container");
     assert.equal(queued.length, 1);
     assert.equal(queued[0][3], "Work");
+    assert.equal(queued[0][4].allowLittleWindow, where !== flags.OPEN_NEWTAB_BACKGROUND);
+    assert.equal(queued[0][4].triggeringPrincipal, principal);
     queued[0][2](win, true);
     assert.equal(native.length, 1);
     assert.equal(native[0][2], where === flags.OPEN_NEWTAB_BACKGROUND ? where : flags.OPEN_NEWTAB);

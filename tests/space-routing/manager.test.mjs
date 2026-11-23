@@ -32,6 +32,7 @@ modules.BrowserWindowTracker = {
   getOrderedWindows: () => windows.filter(win => !win.private),
 };
 modules.gZenSpaceRoutingAI = { classify: (...args) => classify(...args) };
+modules.ZenLittleWindow = { enabled: false };
 globalThis.routingPolicy = policy;
 const asModule = text =>
   `data:text/javascript;base64,${Buffer.from(text).toString("base64")}`;
@@ -63,6 +64,7 @@ const { nsZenSpaceRoutingManager: Manager } = await import(
 );
 
 function setup() {
+  modules.ZenLittleWindow = { enabled: false };
   const manager = new Manager();
   const win = new EventTarget();
   win.closed = false;
@@ -95,6 +97,62 @@ function rule(manager, reference, openIn) {
   manager.updateRoute(route);
   return route;
 }
+
+test("Little Window fallback preserves the principal and yields to a Space decision", async () => {
+  const { manager, win } = setup();
+  await manager.ready;
+  assert.equal(manager.getDefaultExternalRoute(), "first-space");
+  const uri = { spec: "https://example.com/linked" };
+  const principal = {};
+  const little = [];
+  const regular = [];
+  modules.ZenLittleWindow = {
+    enabled: true,
+    open: options => (little.push(options), {}),
+  };
+  const options = { allowLittleWindow: true, triggeringPrincipal: principal };
+  const openRegular = (target, routed) => {
+    assert.equal(target, win);
+    assert.ok(routed);
+    regular.push(
+      manager.onBeforeAddTab(uri.spec, { fromExternal: true }, win).targetRoute
+    );
+  };
+  await manager.openExternalURI(uri, win, openRegular, undefined, options);
+  assert.deepEqual(little, [{
+    openerWindow: win,
+    url: uri.spec,
+    triggeringPrincipal: principal,
+    fromAnotherApplication: true,
+  }]);
+  assert.deepEqual(regular, []);
+
+  classify = async () => ({ reason: "jev", spaceId: "work" });
+  await manager.openExternalURI(uri, win, openRegular, undefined, options);
+  classify = () => assert.fail("Explicit Space must take precedence");
+  await manager.openExternalURI(uri, win, openRegular, "Work", options);
+  rule(manager, "example.com", "work");
+  await manager.openExternalURI(uri, win, openRegular, undefined, options);
+  assert.deepEqual(regular, ["work", "work", "work"]);
+  assert.equal(little.length, 1);
+});
+
+test("Background opens and Little Window refusal fall back to a regular Space once", async () => {
+  const { manager, win } = setup();
+  await manager.ready;
+  let little = 0;
+  const regular = [];
+  modules.ZenLittleWindow = { enabled: true, open: () => (++little, null) };
+  const uri = { spec: "https://example.com/background" };
+  const openRegular = () => regular.push(
+    manager.onBeforeAddTab(uri.spec, { fromExternal: true }, win).targetRoute
+  );
+  await manager.openExternalURI(uri, win, openRegular);
+  assert.equal(little, 0);
+  await manager.openExternalURI(uri, win, openRegular, undefined, { allowLittleWindow: true });
+  assert.equal(little, 1);
+  assert.deepEqual(regular, ["first", "first"]);
+});
 
 test("first match including explicit most-recent is final and never invokes Jev", async () => {
   const { manager, win } = setup();

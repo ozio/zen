@@ -16,7 +16,13 @@ ChromeUtils.defineESModuleGetters(lazy, {
   PrivateBrowsingUtils: "resource://gre/modules/PrivateBrowsingUtils.sys.mjs",
   gZenSpaceRoutingAI:
     "resource:///modules/zen/spacerouting/ZenSpaceRoutingAI.sys.mjs",
+  ZenLittleWindow:
+    "resource:///modules/zen/littlewindow/ZenLittleWindow.sys.mjs",
 });
+
+const MOST_RECENT_SPACE_ROUTE = "most-recent-space";
+const LITTLE_WINDOW_ROUTE = "little-window";
+const FIRST_SPACE_ROUTE = "first-space";
 
 class nsZenSpaceRoutingManager {
   #file = null;
@@ -205,7 +211,7 @@ class nsZenSpaceRoutingManager {
         workspaces.length ? workspaces : win.gZenWorkspaces.getWorkspaces(true)
       )[0]?.uuid;
     }
-    return targetRoute === "most-recent-space" ? null : targetRoute;
+    return this.#isSpaceRoute(targetRoute) ? targetRoute : null;
   }
 
   /**
@@ -300,7 +306,7 @@ class nsZenSpaceRoutingManager {
 
     // No specific destination, or the tab is already where the rule points.
     if (
-      targetRoute === "most-recent-space" ||
+      !this.#isSpaceRoute(targetRoute) ||
       targetRoute === currentWorkspaceId
     ) {
       return null;
@@ -328,7 +334,7 @@ class nsZenSpaceRoutingManager {
         targetRoute = defaultWindow.gZenWorkspaces.getWorkspaces()[0]?.uuid;
       }
       if (
-        targetRoute === "most-recent-space" ||
+        !this.#isSpaceRoute(targetRoute) ||
         this.#isDisplayingWorkspace(defaultWindow, targetRoute)
       ) {
         return defaultWindow;
@@ -358,6 +364,30 @@ class nsZenSpaceRoutingManager {
     }
 
     return defaultWindow;
+  }
+
+  get takesExternalUrisWithoutWindow() {
+    return lazy.ZenLittleWindow.enabled;
+  }
+
+  #openExternalUriInLittleWindow(uri, win, triggeringPrincipal) {
+    return !!lazy.ZenLittleWindow.open({
+      openerWindow: win,
+      url: uri.spec,
+      triggeringPrincipal,
+      fromAnotherApplication: true,
+    });
+  }
+
+  /**
+   * @param {string} route - What routeUri() gave
+   * @returns {boolean} Whether the route names a space, rather than leaving
+   *   the choice of one to wherever the URI ends up
+   */
+  #isSpaceRoute(route) {
+    return (
+      !!route && route !== MOST_RECENT_SPACE_ROUTE && route !== LITTLE_WINDOW_ROUTE
+    );
   }
 
   /**
@@ -515,35 +545,54 @@ class nsZenSpaceRoutingManager {
    * @param {Window} win - The initial browser window
    * @param {object} options - Optional request controls
    * @param {AbortSignal} [options.signal] - Cancels a preview request
+   * @param {boolean} [options.allowLittleWindow] - Whether a foreground window is allowed
    * @returns {Promise<object>} The decision and fallback destination
    */
-  async resolveExternalURI(uriString, win, { signal } = {}) {
+  async resolveExternalURI(
+    uriString,
+    win,
+    { signal, allowLittleWindow = true } = {}
+  ) {
     await this.ready;
     const workspaces = win.gZenWorkspaces;
     const spaces = workspaces?.getWorkspaces() || [];
-    const fallback = () =>
-      fallbackSpace(
-        workspaces?.getWorkspaces() || [],
-        this.getDefaultExternalRoute(),
-        workspaces?.activeWorkspace
+    const destinationFor = route => {
+      const opensLittleWindow = route === LITTLE_WINDOW_ROUTE;
+      const spaceId = fallbackSpace(
+        workspaces.getWorkspaces(),
+        opensLittleWindow ? FIRST_SPACE_ROUTE : route,
+        workspaces.activeWorkspace
       );
+      return opensLittleWindow && allowLittleWindow && lazy.ZenLittleWindow.enabled
+        ? { spaceId, littleWindow: true }
+        : { spaceId };
+    };
+    const fallback = () => destinationFor(this.getDefaultExternalRoute());
     if (
       lazy.PrivateBrowsingUtils.isWindowPrivate(win) ||
       !workspaces?.workspaceEnabled
     ) {
+      if (
+        allowLittleWindow &&
+        !lazy.PrivateBrowsingUtils.isWindowPrivate(win) &&
+        lazy.ZenLittleWindow.enabled &&
+        this.routeUri(uriString, { fromExternal: true }) === LITTLE_WINDOW_ROUTE
+      ) {
+        return { reason: "disabled", spaceId: null, littleWindow: true };
+      }
       return { reason: "excluded-window", spaceId: null };
     }
     const rule = this.findMatchingRoute(uriString);
     if (rule) {
       const destination =
-        ["first-space", "most-recent-space"].includes(rule.openIn) ||
+        [FIRST_SPACE_ROUTE, MOST_RECENT_SPACE_ROUTE].includes(rule.openIn) ||
         spaces.some(space => space.uuid === rule.openIn)
           ? rule.openIn
           : this.getDefaultExternalRoute();
       return {
         reason: "rule",
         ruleId: rule.id,
-        spaceId: fallbackSpace(spaces, destination, workspaces.activeWorkspace),
+        ...destinationFor(destination),
       };
     }
     const revision = this.#revision;
@@ -562,9 +611,9 @@ class nsZenSpaceRoutingManager {
             .map(space => [space.uuid, space.name, space.containerTabId])
         )
     ) {
-      return { reason: "settings-changed", spaceId: fallback() };
+      return { reason: "settings-changed", ...fallback() };
     }
-    return { ...result, spaceId: result.spaceId || fallback() };
+    return result.spaceId ? result : { ...result, ...fallback() };
   }
 
   /**
@@ -576,8 +625,17 @@ class nsZenSpaceRoutingManager {
    * @param {Window|Promise<Window>} windowOrPromise - The initial browser window
    * @param {Function} openInWindow - Synchronous native open callback
    * @param {string} [workspaceMatch] - Explicit --space name or UUID
+   * @param {object} [options] - Native external-open options
+   * @param {boolean} [options.allowLittleWindow] - Whether a foreground window is allowed
+   * @param {nsIPrincipal} [options.triggeringPrincipal] - Original load principal
    */
-  async openExternalURI(uri, windowOrPromise, openInWindow, workspaceMatch) {
+  async openExternalURI(
+    uri,
+    windowOrPromise,
+    openInWindow,
+    workspaceMatch,
+    { allowLittleWindow = false, triggeringPrincipal } = {}
+  ) {
     let win;
     let opened = false;
     const openOnce = (targetWindow, decision) => {
@@ -638,9 +696,17 @@ class nsZenSpaceRoutingManager {
         : null;
       const decision = explicitWorkspace
         ? { reason: "command-line", spaceId: explicitWorkspace.uuid }
-        : await this.resolveExternalURI(uri.spec, win);
+        : await this.resolveExternalURI(uri.spec, win, { allowLittleWindow });
       if (win.closed) {
         return;
+      }
+      if (decision.littleWindow) {
+        opened = true;
+        if (this.#openExternalUriInLittleWindow(uri, win, triggeringPrincipal)) {
+          return;
+        }
+        // An explicit refusal is safe to send to the fallback Space.
+        opened = false;
       }
       const target = decision.spaceId
         ? this.getWindowForExternalUri(uri, win, decision.spaceId)
@@ -837,7 +903,13 @@ class nsZenSpaceRoutingManager {
    * @returns {string} Returns the default route type for external links
    */
   getDefaultExternalRoute() {
-    return this.#file?.data?.defaultRouteExternal ?? "first-space";
+    const route = this.#file?.data?.defaultRouteExternal;
+    if (lazy.ZenLittleWindow.enabled) {
+      return route || LITTLE_WINDOW_ROUTE;
+    }
+    return route === LITTLE_WINDOW_ROUTE
+      ? MOST_RECENT_SPACE_ROUTE
+      : route || FIRST_SPACE_ROUTE;
   }
 
   /**
@@ -920,7 +992,7 @@ class nsZenSpaceRoutingManager {
           data.routes = [];
         }
         if (typeof data.defaultRouteExternal !== "string") {
-          data.defaultRouteExternal = "first-space";
+          delete data.defaultRouteExternal;
         }
         return data;
       },

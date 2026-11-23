@@ -111,19 +111,31 @@ diff --git a/browser/components/BrowserContentHandler.sys.mjs b/browser/componen
        Ci.nsIBrowserDOMWindow.OPEN_EXTERNAL |
          (forceAllowDataURI
            ? Ci.nsIBrowserDOMWindow.OPEN_FORCE_ALLOW_DATA_URI
-@@ -1330,8 +1398,22 @@
+@@ -1330,8 +1398,34 @@
      private: allowPrivate,
    });
 
-+  // Resolve external web links before their first network load. The native
-+  // command-line handler stays synchronous; the router owns the continuation.
-+  if (!allowPrivate && (uri.schemeIs("https") || uri.schemeIs("http"))) {
-+    const readyWindow = navWin ||
++  // Decide once before the first load, retaining the original location and
++  // principal for either a regular tab or an explicitly enabled little window.
++  const allowLittleWindow =
++    !allowPrivate &&
++    !forceAllowDataURI &&
++    location != Ci.nsIBrowserDOMWindow.OPEN_NEWTAB_BACKGROUND &&
++    lazy.gZenSpaceRoutingManager.takesExternalUrisWithoutWindow;
++  if (
++    !allowPrivate &&
++    (uri.schemeIs("https") || uri.schemeIs("http") || allowLittleWindow)
++  ) {
++    const readyWindow =
++      navWin ||
 +      lazy.BrowserWindowTracker.getPendingWindow({ private: false }) ||
 +      openBrowserWindow(cmdLine, triggeringPrincipal, "about:blank");
-+    lazy.gZenSpaceRoutingManager.openExternalURI(
-+      uri, readyWindow, openInWindow, zenCommandLineWorkspaces.get(cmdLine)
-+    ).catch(() => console.error("[ZenSpaceRouting] External link opening failed"));
++    lazy.gZenSpaceRoutingManager
++      .openExternalURI(uri, readyWindow, openInWindow, zenCommandLineWorkspaces.get(cmdLine), {
++        allowLittleWindow,
++        triggeringPrincipal,
++      })
++      .catch(() => console.error("[ZenSpaceRouting] External link opening failed"));
 +    return;
 +  }
 +
@@ -135,12 +147,16 @@ diff --git a/browser/components/BrowserContentHandler.sys.mjs b/browser/componen
      return;
    }
 
-@@ -1765,6 +1847,13 @@
+@@ -1765,6 +1859,17 @@
      }
 
      if (urls.length) {
 +      // Cold launches and batches use the same routing path as running Zen.
-+      if (urls.some(({ uri }) => uri.schemeIs("https") || uri.schemeIs("http"))) {
++      if (
++        urls.some(({ uri }) => uri.schemeIs("https") || uri.schemeIs("http")) ||
++        (!lazy.PrivateBrowsingUtils.permanentPrivateBrowsing &&
++          lazy.gZenSpaceRoutingManager.takesExternalUrisWithoutWindow)
++      ) {
 +        for (const { uri, principal, where } of urls) {
 +          handURIToExistingBrowser(uri, where, cmdLine, false, principal);
 +        }

@@ -196,15 +196,26 @@ export class ZenLibrary extends MozLitElement {
     return this.getInstance()?.#libraryOnRight;
   }
 
+  #observingHiddenTabs = false;
+
   connectedCallback() {
     super.connectedCallback();
     window.addEventListener("unload", this, { once: true });
     Services.prefs.addObserver(HIDDEN_TABS_PREF, this.#tabsObserver);
+    this.#observingHiddenTabs = true;
   }
 
   disconnectedCallback() {
     super.disconnectedCallback();
-    Services.prefs.removeObserver(HIDDEN_TABS_PREF, this.#tabsObserver);
+    window.removeEventListener("unload", this);
+    this.#stopObservingHiddenTabs();
+  }
+
+  #stopObservingHiddenTabs() {
+    if (this.#observingHiddenTabs) {
+      this.#observingHiddenTabs = false;
+      Services.prefs.removeObserver(HIDDEN_TABS_PREF, this.#tabsObserver);
+    }
   }
 
   set isHidden(value) {
@@ -265,7 +276,7 @@ export class ZenLibrary extends MozLitElement {
       );
       lazy.toastContainer.style.setProperty(
         "transform",
-        `translateX(${-(value * webOffset)}px)`
+        `translateY(var(--zen-element-separation)) translateX(${-(value * webOffset)}px)`
       );
 
       const toolboxProgress = Math.min(1, value * 3);
@@ -979,6 +990,7 @@ export class ZenLibrary extends MozLitElement {
   }
 
   #teardown() {
+    this.#stopObservingHiddenTabs();
     ++this.#motionGeneration;
     this.#stopSpring();
     this.#target = 0;

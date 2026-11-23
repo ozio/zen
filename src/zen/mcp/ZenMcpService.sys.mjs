@@ -524,6 +524,7 @@ class ZenMcpServiceImpl {
     return [...Services.wm.getEnumerator("navigator:browser")].filter(
       win =>
         !win.closed &&
+        !win.document.documentElement.hasAttribute("zen-little-window") &&
         win.gBrowser &&
         win.gZenStartup?.isReady &&
         !lazy.PrivateBrowsingUtils.isWindowPrivate(win)

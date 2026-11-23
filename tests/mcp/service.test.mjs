@@ -265,16 +265,21 @@ test("each restart invalidates instance/target IDs, retains grants and closes co
   await state.service.stop();
 });
 
-test("window enumeration excludes private and unready windows and preserves inactive Space tabs", async () => {
+test("window enumeration excludes little, private and unready windows and preserves inactive Space tabs", async () => {
   const state = await fixture();
   await state.service.init();
   const win = {
+    document: { documentElement: { hasAttribute: () => false } },
     gZenStartup: { isReady: true },
     gBrowser: { tabs: ["only-active"] },
     gZenWorkspaces: { allStoredTabs: ["active", "inactive", "discarded"] },
   };
   state.windows.push(
     win,
+    {
+      ...win,
+      document: { documentElement: { hasAttribute: name => name === "zen-little-window" } },
+    },
     { ...win, private: true },
     { ...win, gZenStartup: { isReady: false } }
   );

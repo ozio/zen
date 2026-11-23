@@ -77,10 +77,36 @@ function setup({
   const nav = nodes.get("navigator-toolbox");
   const frames = new Map();
   const animations = [];
+  const crossfades = [];
   const failures = [];
   let nextFrame = 0;
   let boundsReads = 0;
   let current = workspaces[active];
+  for (const id of ["zen-browser-background", "zen-toolbar-background"]) {
+    const background = nodes.get(id);
+    const grain = {};
+    background.querySelector = () => grain;
+    background.animate = grain.animate = (properties, options) => {
+      let finish;
+      const finished = new Promise(resolve => { finish = resolve; });
+      const animation = {
+        finished,
+        completed: false,
+        completions: 0,
+        complete() {
+          this.completed = true;
+          this.completions++;
+          finish();
+        },
+        finish() {
+          this.complete();
+        },
+      };
+      animations.push(animation);
+      crossfades.push({ properties, options });
+      return animation;
+    };
+  }
   const library = {
     isLibraryOpen: libraryOpen,
     libraryOnRight: true,
@@ -136,6 +162,9 @@ function setup({
   const context = vm.createContext({
     window,
     document,
+    getComputedStyle: element => ({
+      opacity: element.style.getPropertyValue("--zen-background-opacity"),
+    }),
     console: { error: (...args) => failures.push(args), log() {} },
     ChromeUtils: {
       defineLazyGetter(target, key, getter) {
@@ -179,6 +208,7 @@ function setup({
       tabsWrapper: element(),
       updateTabsToolbar() {},
       motion: {
+        spring: { applyToOptions: ({ duration }) => ({ ease: x => x, duration }) },
         animate(target, properties) {
           let resolve;
           const promise = new Promise((done) => {
@@ -257,6 +287,7 @@ function setup({
     essentials,
     nodes,
     animations,
+    crossfades,
     failures,
     library,
     browser,
@@ -297,6 +328,8 @@ test("a new drag retains its strip, essentials and grain crossfade when the old 
   await settle();
   assert.equal(s.manager.isChangingWorkspace, true);
   assert.ok(s.animations.length > 0);
+  assert.equal(s.crossfades.length, 8, "Both gradient and grain pseudo-elements animate");
+  assert.ok(s.crossfades.every(({ options }) => ["::before", "::after"].includes(options.pseudoElement)));
   assert.equal(s.event("MozSwipeGestureMayStart").defaultPrevented, true);
   s.event("MozSwipeGestureStart");
   assert.ok(

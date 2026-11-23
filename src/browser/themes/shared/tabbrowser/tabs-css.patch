@@ -1,5 +1,4 @@
 diff --git a/browser/themes/shared/tabbrowser/tabs.css b/browser/themes/shared/tabbrowser/tabs.css
-index 793a763908b4aa133f79c164f9d3cdfbec616273..ee72b9466b8d7c240a221acb9bf3adbfed91bc8a 100644
 --- a/browser/themes/shared/tabbrowser/tabs.css
 +++ b/browser/themes/shared/tabbrowser/tabs.css
 @@ -55,7 +55,7 @@
@@ -11,7 +10,7 @@ index 793a763908b4aa133f79c164f9d3cdfbec616273..ee72b9466b8d7c240a221acb9bf3adbf
    --tab-collapsed-width: calc(var(--tab-collapsed-background-width) + 2 * var(--tab-margin-inline-inner));
    --tab-collapsed-split-pill-offset: 0px;
    --tab-pinned-min-width-expanded: calc(var(--tab-background-width-pinned-expanded) + 2 * var(--tab-margin-inline-pinned-expanded));
-@@ -361,7 +361,6 @@ tab-split-view-wrapper[dragtarget] {
+@@ -380,7 +380,6 @@
    }
 
    :root:not([uidensity="compact"], [sidebar-expand-on-hover]) &[pinned] {
@@ -19,7 +18,7 @@ index 793a763908b4aa133f79c164f9d3cdfbec616273..ee72b9466b8d7c240a221acb9bf3adbf
    }
 
    &:is([selected], [multiselected]) {
-@@ -375,6 +374,7 @@ tab-split-view-wrapper[dragtarget] {
+@@ -394,6 +393,7 @@
      border-radius: inherit;
      position: relative;
      overflow: hidden;
@@ -27,7 +26,7 @@ index 793a763908b4aa133f79c164f9d3cdfbec616273..ee72b9466b8d7c240a221acb9bf3adbf
 
      &::before {
        position: absolute;
-@@ -572,10 +572,6 @@ tab-split-view-wrapper[dragtarget] {
+@@ -591,10 +591,6 @@
 
    @media -moz-pref("browser.tabs.fadeOutUnloadedTabs") {
      &[pending] {
@@ -38,7 +37,7 @@ index 793a763908b4aa133f79c164f9d3cdfbec616273..ee72b9466b8d7c240a221acb9bf3adbf
        opacity: 0.5;
        /* Fade the favicon out */
        transition-property: filter, opacity;
-@@ -591,10 +587,6 @@ tab-split-view-wrapper[dragtarget] {
+@@ -610,10 +606,6 @@
 
    @media -moz-pref("browser.tabs.fadeOutExplicitlyUnloadedTabs") {
      &[pending][discarded] {
@@ -49,7 +48,7 @@ index 793a763908b4aa133f79c164f9d3cdfbec616273..ee72b9466b8d7c240a221acb9bf3adbf
        opacity: 0.5;
        /* Fade the favicon out */
        transition-property: filter, opacity;
-@@ -670,7 +662,7 @@ tab-split-view-wrapper[dragtarget] {
+@@ -689,7 +681,7 @@
    }
 
    #tabbrowser-tabs[orient="vertical"] & {
@@ -58,7 +57,7 @@ index 793a763908b4aa133f79c164f9d3cdfbec616273..ee72b9466b8d7c240a221acb9bf3adbf
    }
 
    &[crashed] {
-@@ -678,7 +670,7 @@ tab-split-view-wrapper[dragtarget] {
+@@ -697,7 +689,7 @@
    }
 
    #tabbrowser-tabs[orient="vertical"]:not([expanded]) &:not([crashed]),
@@ -67,7 +66,7 @@ index 793a763908b4aa133f79c164f9d3cdfbec616273..ee72b9466b8d7c240a221acb9bf3adbf
      &[soundplaying] {
        list-style-image: url("chrome://browser/skin/tabbrowser/tab-audio-playing-small.svg");
      }
-@@ -756,7 +748,7 @@ tab-split-view-wrapper[dragtarget] {
+@@ -776,7 +768,7 @@
      }
    }
 
@@ -76,7 +75,7 @@ index 793a763908b4aa133f79c164f9d3cdfbec616273..ee72b9466b8d7c240a221acb9bf3adbf
    &[crashed] {
      display: revert;
    }
-@@ -945,7 +937,7 @@ tab-split-view-wrapper[dragtarget] {
+@@ -967,7 +959,7 @@
        has not been added to root. There are certain scenarios when that attribute is temporarily
        removed from root such as when toggling the sidebar to expand with the toolbar button. */
      #tabbrowser-tabs[orient="horizontal"] &:not([pinned]):not([crashed]),
@@ -85,7 +84,7 @@ index 793a763908b4aa133f79c164f9d3cdfbec616273..ee72b9466b8d7c240a221acb9bf3adbf
        &:is([soundplaying], [muted], [activemedia-blocked]) {
          display: flex;
        }
-@@ -1234,7 +1226,6 @@ tab-split-view-wrapper[dragtarget] {
+@@ -1255,7 +1247,6 @@
  .tabbrowser-tab:is([image], [pinned]) > .tab-stack > .tab-content[attention]:not([selected]),
  .tabbrowser-tab > .tab-stack > .tab-content[pinned][titlechanged]:not([selected]),
  #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab > .tab-stack > .tab-content[titlechanged]:not([selected]) {
@@ -93,7 +92,7 @@ index 793a763908b4aa133f79c164f9d3cdfbec616273..ee72b9466b8d7c240a221acb9bf3adbf
    background-position: center bottom 6.5px;
    background-size: 4px 4px;
    background-repeat: no-repeat;
-@@ -2024,7 +2015,7 @@ tab-group {
+@@ -2025,7 +2016,7 @@
  }
 
  #tabbrowser-tabs[orient="vertical"][expanded] {
@@ -102,7 +101,7 @@ index 793a763908b4aa133f79c164f9d3cdfbec616273..ee72b9466b8d7c240a221acb9bf3adbf
    &[movingtab][movingtab-addToGroup]:not([movingtab-group], [movingtab-ungroup]) .tabbrowser-tab:is(:active, [multiselected]) {
      margin-inline-start: var(--space-medium);
    }
-@@ -2675,7 +2666,7 @@ tab-group {
+@@ -2679,7 +2670,7 @@
    }
  }
 
@@ -111,7 +110,7 @@ index 793a763908b4aa133f79c164f9d3cdfbec616273..ee72b9466b8d7c240a221acb9bf3adbf
  #vertical-tabs-newtab-button {
    appearance: none;
    min-height: var(--tab-min-height);
-@@ -2695,7 +2686,7 @@ tab-group {
+@@ -2699,7 +2690,7 @@
    }
 
    #tabbrowser-tabs[orient="vertical"]:not([expanded]) & > .toolbarbutton-text {
@@ -120,7 +119,7 @@ index 793a763908b4aa133f79c164f9d3cdfbec616273..ee72b9466b8d7c240a221acb9bf3adbf
    }
 
    &:hover {
-@@ -2725,7 +2716,7 @@ tab-group {
+@@ -2729,7 +2720,7 @@
   * flex container. #tabs-newtab-button is a child of the arrowscrollbox where
   * we don't want a gap (between tabs), so we have to add some margin.
   */
@@ -129,26 +128,26 @@ index 793a763908b4aa133f79c164f9d3cdfbec616273..ee72b9466b8d7c240a221acb9bf3adbf
    margin-block: var(--tab-margin-block);
  }
 
-@@ -2943,7 +2934,6 @@ tab-group {
-     --tab-close-button-border-color-active: var(--button-border-color-active);
+@@ -2955,7 +2946,6 @@
+     }
 
      .tabbrowser-tab[pinned] {
 -      width: var(--tab-collapsed-width);
      }
 
      .tab-background {
-@@ -2982,8 +2972,8 @@ tab-group {
+@@ -2994,8 +2984,8 @@
        display: block;
        position: absolute;
        inset: auto;
--      top: -3px;
+-      top: calc(var(--border-width) - var(--tab-close-button-overhang));
 -      inset-inline-start: 2px;
 +      top: -2px;
 +      inset-inline-start: -2px;
 
        /* In forced-colors, --close-button-extra-background will be opaque, and
         * foreground needs to match that. Same for the media queries below. */
-@@ -3117,9 +3107,6 @@ tab-group {
+@@ -3128,9 +3118,6 @@
    ~ #tabbrowser-tabs[orient="horizontal"]::before {
      display: flex;
      content: "";
@@ -158,7 +157,7 @@ index 793a763908b4aa133f79c164f9d3cdfbec616273..ee72b9466b8d7c240a221acb9bf3adbf
    }
  }
 
-@@ -3152,7 +3139,6 @@ toolbar:not(#TabsToolbar) #firefox-view-button {
+@@ -3163,7 +3150,6 @@
    list-style-image: url(chrome://global/skin/icons/plus.svg);
  }
 
