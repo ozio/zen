@@ -1,5 +1,18 @@
 # macOS PiP trackpad candidate validation
 
+## Arc-style motion, 23 November 2026
+
+Playground source `149e165d2f1df730c08a71283dc21da418b448d1`, Zen 1.24.3b / Firefox 160.0.1, macOS 26.6.2 (25G83), ARM64. A full Gecko build, standalone package, post-launch signature verification and 31 policy/adapter tests passed. Runtime replay used the separately signed Playground artifact, its managed test profile and a local 8-second video. See [current implementation](pip-trackpad.md) and the [Arc research](arc-pip-research.md).
+
+| Check | Observation |
+|---|---|
+| Direction and cursor | The final finger delta reversed direction, while the previous sample still sent the window to the bottom-right target `(2070, 1160, 480, 270)`. CoreGraphics measured the cursor at `(1160, 722)` before release and `(2190, 1281)` during the spring. The following pinch transferred it to `(2056, 1231)`, retaining the relative grab position in the new target. |
+| Short gesture and cancellation | The first throw under 150 ms kept the cursor at its original coordinates. Native cancellation ended the capture and cleared the hide state. |
+| Anchor and maximum | Off-center pinch grew from `480 × 270` to `594 × 334` with the measured anchor stable to about one point. On a `2560 × 1409` work area, the live frame reached `2568 × 1445` with elastic overshoot and settled at `2505 × 1409` with the video ratio. The window server reported integer frame values on this display. |
+| Video ending | At 8 seconds the source video stayed paused and ended. The actual PiP Play control restarted it at the beginning. With the source's own loop enabled, playback wrapped without a second ended event. |
+
+Native replay used trusted synthetic Cocoa events. Cursor coordinates came from a separate CoreGraphics read. Alongside the native gesture state, the cursor's physical visibility, real trackpad feel, mouse-drag release, haptic feedback, mixed displays and presented video timing still need physical verification. Windows/Linux adapters are separate work. Full logs and the measured replay are under `.zen-local/pip-motion-port/`.
+
 ## Focused player regression, 3 November 2026
 
 Installed main and packaged Playground source: `7590b34f5c09141a071b54b1ecb8bb8591f1a812`, Zen 1.24b / Firefox 159, macOS 26.6.2 (25G83), ARM64; managed MacOSX26.5 SDK / Clang 22.1.8. The following October report is historical.
