@@ -1,7 +1,7 @@
 diff --git a/widget/nsIWidget.h b/widget/nsIWidget.h
 --- a/widget/nsIWidget.h
 +++ b/widget/nsIWidget.h
-@@ -790,6 +790,11 @@
+@@ -792,6 +792,11 @@
     */
    virtual void Resize(const DesktopRect&, bool aRepaint) = 0;
 
@@ -13,3 +13,13 @@ diff --git a/widget/nsIWidget.h b/widget/nsIWidget.h
    /**
     * Resize the widget so that the inner client area has the given size.
     *
+@@ -1112,7 +1117,8 @@
+
+   enum WindowAnimationType {
+     eGenericWindowAnimation,
+-    eDocumentWindowAnimation
++    eDocumentWindowAnimation,
++    eAlertWindowAnimation
+   };
+
+   /**

@@ -8,7 +8,12 @@ const source = readFileSync(
   "utf8",
 );
 
-function setup({ right = true, compact = false } = {}) {
+function setup({
+  right = true,
+  compact = false,
+  hidesTabsToolbar = false,
+  enabled = true,
+} = {}) {
   class Element {
     attributes = new Map();
     properties = new Map();
@@ -68,6 +73,9 @@ function setup({ right = true, compact = false } = {}) {
   buttons.nextSibling = new Element();
   const ws = {
     privateWindowOrDisabled: false,
+    shouldSwipeEdgeActions: true,
+    getWorkspaces: () => ["only-space"],
+    getActiveWorkspaceFromCache: () => "only-space",
     _swipeManager: {
       attachWorkspaceSwipeGestures() {},
       detachWorkspaceSwipeGestures() {},
@@ -115,7 +123,8 @@ function setup({ right = true, compact = false } = {}) {
     Services: {
       prefs: {
         getStringPref: () => "spaces",
-        getBoolPref: (name) => name === "zen.library.enabled" || compact,
+        getBoolPref: (name) =>
+          name === "zen.library.enabled" ? enabled : compact,
         setStringPref() {},
       },
     },
@@ -125,6 +134,7 @@ function setup({ right = true, compact = false } = {}) {
     ZenThemeModifier: { elementSeparation: 8 },
     gZenVerticalTabsManager: {
       _prefsRightSide: right,
+      hidesTabsToolbar,
       isWindowsStyledButtons: false,
       actualWindowButtons: buttons,
     },
@@ -174,6 +184,25 @@ function setup({ right = true, compact = false } = {}) {
     },
   };
 }
+
+for (const options of [{ hidesTabsToolbar: true }, { enabled: false }]) {
+  test(`unavailable Library rejects toggle and edge swipe (${JSON.stringify(options)})`, async () => {
+    const s = setup(options);
+    assert.equal(s.Library.isAvailable, false);
+    assert.equal(s.Library.readySwipeOpenLibrary(), false);
+    s.Library.toggle("spaces");
+    await s.flush();
+    assert.equal(s.springs.length, 0);
+    assert.equal(s.Library.isLibraryOpen, false);
+    assert.ok(!s.lib.hasAttribute("transitioning"));
+  });
+}
+
+test("ordinary windows retain Library toggle and edge swipe availability", () => {
+  const s = setup();
+  assert.equal(s.Library.isAvailable, true);
+  assert.equal(s.Library.readySwipeOpenLibrary(), true);
+});
 
 test("native gesture end leaves Library transitioning until its release spring finishes", async () => {
   const s = setup();

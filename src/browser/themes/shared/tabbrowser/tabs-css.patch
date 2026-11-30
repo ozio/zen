@@ -9,8 +9,8 @@ diff --git a/browser/themes/shared/tabbrowser/tabs.css b/browser/themes/shared/t
 +  --tab-collapsed-background-width: 48px;
    --tab-collapsed-width: calc(var(--tab-collapsed-background-width) + 2 * var(--tab-margin-inline-inner));
    --tab-collapsed-split-pill-offset: 0px;
-   --tab-pinned-min-width-expanded: calc(var(--tab-background-width-pinned-expanded) + 2 * var(--tab-margin-inline-pinned-expanded));
-@@ -380,7 +380,6 @@
+   /* Added to the inline-end side of the launcher, so a classic scrollbar fits
+@@ -367,7 +367,6 @@
    }
 
    :root:not([uidensity="compact"], [sidebar-expand-on-hover]) &[pinned] {
@@ -18,7 +18,7 @@ diff --git a/browser/themes/shared/tabbrowser/tabs.css b/browser/themes/shared/t
    }
 
    &:is([selected], [multiselected]) {
-@@ -394,6 +393,7 @@
+@@ -381,6 +380,7 @@
      border-radius: inherit;
      position: relative;
      overflow: hidden;
@@ -26,7 +26,7 @@ diff --git a/browser/themes/shared/tabbrowser/tabs.css b/browser/themes/shared/t
 
      &::before {
        position: absolute;
-@@ -591,10 +591,6 @@
+@@ -578,10 +578,6 @@
 
    @media -moz-pref("browser.tabs.fadeOutUnloadedTabs") {
      &[pending] {
@@ -37,7 +37,7 @@ diff --git a/browser/themes/shared/tabbrowser/tabs.css b/browser/themes/shared/t
        opacity: 0.5;
        /* Fade the favicon out */
        transition-property: filter, opacity;
-@@ -610,10 +606,6 @@
+@@ -597,10 +593,6 @@
 
    @media -moz-pref("browser.tabs.fadeOutExplicitlyUnloadedTabs") {
      &[pending][discarded] {
@@ -48,7 +48,7 @@ diff --git a/browser/themes/shared/tabbrowser/tabs.css b/browser/themes/shared/t
        opacity: 0.5;
        /* Fade the favicon out */
        transition-property: filter, opacity;
-@@ -689,7 +681,7 @@
+@@ -676,7 +668,7 @@
    }
 
    #tabbrowser-tabs[orient="vertical"] & {
@@ -57,7 +57,7 @@ diff --git a/browser/themes/shared/tabbrowser/tabs.css b/browser/themes/shared/t
    }
 
    &[crashed] {
-@@ -697,7 +689,7 @@
+@@ -684,7 +676,7 @@
    }
 
    #tabbrowser-tabs[orient="vertical"]:not([expanded]) &:not([crashed]),
@@ -66,7 +66,7 @@ diff --git a/browser/themes/shared/tabbrowser/tabs.css b/browser/themes/shared/t
      &[soundplaying] {
        list-style-image: url("chrome://browser/skin/tabbrowser/tab-audio-playing-small.svg");
      }
-@@ -776,7 +768,7 @@
+@@ -763,7 +755,7 @@
      }
    }
 
@@ -75,7 +75,7 @@ diff --git a/browser/themes/shared/tabbrowser/tabs.css b/browser/themes/shared/t
    &[crashed] {
      display: revert;
    }
-@@ -967,7 +959,7 @@
+@@ -954,7 +946,7 @@
        has not been added to root. There are certain scenarios when that attribute is temporarily
        removed from root such as when toggling the sidebar to expand with the toolbar button. */
      #tabbrowser-tabs[orient="horizontal"] &:not([pinned]):not([crashed]),
@@ -84,7 +84,7 @@ diff --git a/browser/themes/shared/tabbrowser/tabs.css b/browser/themes/shared/t
        &:is([soundplaying], [muted], [activemedia-blocked]) {
          display: flex;
        }
-@@ -1255,7 +1247,6 @@
+@@ -1311,7 +1303,6 @@
  .tabbrowser-tab:is([image], [pinned]) > .tab-stack > .tab-content[attention]:not([selected]),
  .tabbrowser-tab > .tab-stack > .tab-content[pinned][titlechanged]:not([selected]),
  #tabbrowser-tabs[orient="vertical"] .tabbrowser-tab > .tab-stack > .tab-content[titlechanged]:not([selected]) {
@@ -92,7 +92,7 @@ diff --git a/browser/themes/shared/tabbrowser/tabs.css b/browser/themes/shared/t
    background-position: center bottom 6.5px;
    background-size: 4px 4px;
    background-repeat: no-repeat;
-@@ -2025,7 +2016,7 @@
+@@ -2080,7 +2071,7 @@
  }
 
  #tabbrowser-tabs[orient="vertical"][expanded] {
@@ -101,7 +101,7 @@ diff --git a/browser/themes/shared/tabbrowser/tabs.css b/browser/themes/shared/t
    &[movingtab][movingtab-addToGroup]:not([movingtab-group], [movingtab-ungroup]) .tabbrowser-tab:is(:active, [multiselected]) {
      margin-inline-start: var(--space-medium);
    }
-@@ -2679,7 +2670,7 @@
+@@ -2787,7 +2778,7 @@
    }
  }
 
@@ -110,7 +110,7 @@ diff --git a/browser/themes/shared/tabbrowser/tabs.css b/browser/themes/shared/t
  #vertical-tabs-newtab-button {
    appearance: none;
    min-height: var(--tab-min-height);
-@@ -2699,7 +2690,7 @@
+@@ -2807,7 +2798,7 @@
    }
 
    #tabbrowser-tabs[orient="vertical"]:not([expanded]) & > .toolbarbutton-text {
@@ -119,7 +119,7 @@ diff --git a/browser/themes/shared/tabbrowser/tabs.css b/browser/themes/shared/t
    }
 
    &:hover {
-@@ -2729,7 +2720,7 @@
+@@ -2837,7 +2828,7 @@
   * flex container. #tabs-newtab-button is a child of the arrowscrollbox where
   * we don't want a gap (between tabs), so we have to add some margin.
   */
@@ -128,7 +128,7 @@ diff --git a/browser/themes/shared/tabbrowser/tabs.css b/browser/themes/shared/t
    margin-block: var(--tab-margin-block);
  }
 
-@@ -2955,7 +2946,6 @@
+@@ -3075,7 +3066,6 @@
      }
 
      .tabbrowser-tab[pinned] {
@@ -136,7 +136,7 @@ diff --git a/browser/themes/shared/tabbrowser/tabs.css b/browser/themes/shared/t
      }
 
      .tab-background {
-@@ -2994,8 +2984,8 @@
+@@ -3114,8 +3104,8 @@
        display: block;
        position: absolute;
        inset: auto;
@@ -147,7 +147,7 @@ diff --git a/browser/themes/shared/tabbrowser/tabs.css b/browser/themes/shared/t
 
        /* In forced-colors, --close-button-extra-background will be opaque, and
         * foreground needs to match that. Same for the media queries below. */
-@@ -3128,9 +3118,6 @@
+@@ -3248,9 +3238,6 @@
    ~ #tabbrowser-tabs[orient="horizontal"]::before {
      display: flex;
      content: "";
@@ -157,7 +157,7 @@ diff --git a/browser/themes/shared/tabbrowser/tabs.css b/browser/themes/shared/t
    }
  }
 
-@@ -3163,7 +3150,6 @@
+@@ -3283,7 +3270,6 @@
    list-style-image: url(chrome://global/skin/icons/plus.svg);
  }
 

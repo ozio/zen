@@ -13,7 +13,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 // Run the canonical patch against the bootstrapped Firefox base, so a stale
-// generated engine cannot make a changed implementation look green.
+// generated engine cannot make a changed implementation look green. A caller may
+// supply an exact pristine Gecko source root for source-only candidate checks.
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const target = "browser/components/urlbar/content/UrlbarInput.mjs";
 const dir = mkdtempSync(join(tmpdir(), "zen-site-search-"));
@@ -22,9 +23,11 @@ try {
   mkdirSync(join(dir, dirname(target)), { recursive: true });
   writeFileSync(
     join(dir, target),
-    execFileSync("git", ["show", `HEAD:${target}`], {
-      cwd: join(root, "engine"),
-    }),
+    process.env.ZEN_TEST_GECKO_SOURCE_ROOT
+      ? readFileSync(join(process.env.ZEN_TEST_GECKO_SOURCE_ROOT, target))
+      : execFileSync("git", ["show", `HEAD:${target}`], {
+          cwd: join(root, "engine"),
+        }),
   );
   execFileSync("git", ["apply", "--"], {
     cwd: dir,

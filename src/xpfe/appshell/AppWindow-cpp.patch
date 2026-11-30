@@ -1,13 +1,21 @@
 diff --git a/xpfe/appshell/AppWindow.cpp b/xpfe/appshell/AppWindow.cpp
-index 6b218ca7d704bcaffd16d741acb0e1d1f0a0cebb..ccd8a98827219fc8ba4ad9f226e81bae53b30836 100644
 --- a/xpfe/appshell/AppWindow.cpp
 +++ b/xpfe/appshell/AppWindow.cpp
-@@ -1847,7 +1847,7 @@ nsresult AppWindow::MaybeSaveEarlyWindowPersistentValues(
+@@ -1546,6 +1546,8 @@
+   windowElement->GetAttribute(u"macanimationtype"_ns, attr);
+   if (attr.EqualsLiteral("document")) {
+     mWindow->SetWindowAnimationType(nsIWidget::eDocumentWindowAnimation);
++  } else if (attr.EqualsLiteral("alert")) {
++    mWindow->SetWindowAnimationType(nsIWidget::eAlertWindowAnimation);
+   }
+
+   // Check if the client size did change and if we want to restore it.
+@@ -1815,7 +1817,7 @@
      }
    }
- 
+
 -  settings.verticalTabs = Preferences::GetBool("sidebar.verticalTabs", false);
 +  settings.verticalTabs = Preferences::GetBool("zen.tabs.vertical", false);
- 
+
    (void)PersistPreXULSkeletonUIValues(settings);
  #endif

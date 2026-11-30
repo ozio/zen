@@ -10,7 +10,17 @@ diff --git a/browser/components/preferences/preferences.xhtml b/browser/componen
 
    <link rel="localization" href="branding/brand.ftl"/>
    <link rel="localization" href="browser/browser.ftl"/>
-@@ -122,6 +124,16 @@
+@@ -115,11 +117,26 @@
+   <hbox flex="1">
+
+     <html:moz-page-nav id="categories" data-l10n-id="category-nav-heading" allownoselection="true">
++      <html:moz-page-nav-button id="category-zen-settings"
++        view="zenSettingsWindow"
++        iconsrc="chrome://browser/skin/zen-icons/settings.svg"
++        data-l10n-id="zen-preferences-open-zen-settings">
++      </html:moz-page-nav-button>
+       <html:moz-page-nav-button id="category-general"
+         hidden="true"
          view="paneGeneral"
          iconsrc="chrome://browser/skin/preferences/category-general.svg"
          data-l10n-id="pane-general-title">
@@ -27,7 +37,7 @@ diff --git a/browser/components/preferences/preferences.xhtml b/browser/componen
        </html:moz-page-nav-button>
        <html:moz-page-nav-button id="category-sync"
          hidden="true"
-@@ -259,6 +271,8 @@
+@@ -257,6 +274,8 @@
  #include privacy.inc.xhtml
  #include sync.inc.xhtml
  #include moreFromMozilla.inc.xhtml

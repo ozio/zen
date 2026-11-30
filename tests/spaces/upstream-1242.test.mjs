@@ -162,9 +162,9 @@ function setup({
   const context = vm.createContext({
     window,
     document,
-    getComputedStyle: element => ({
-      opacity: element.style.getPropertyValue("--zen-background-opacity"),
-    }),
+    getComputedStyle() {
+      throw new Error("Switching Spaces must not force a computed-style flush");
+    },
     console: { error: (...args) => failures.push(args), log() {} },
     ChromeUtils: {
       defineLazyGetter(target, key, getter) {
@@ -321,6 +321,36 @@ function setup({
 }
 
 const settle = () => new Promise(setImmediate);
+
+test("a released partial swipe crossfades gradients and grain from the painted inline opacity", async () => {
+  const s = setup();
+  s.event("MozSwipeGestureStart");
+  s.event("MozSwipeGestureUpdate", 0.3);
+  s.paint();
+  const shown = Number(
+    s.nodes
+      .get("zen-browser-background")
+      .style.getPropertyValue("--zen-background-opacity"),
+  );
+  assert.ok(shown > 0 && shown < 1);
+  s.event("MozSwipeGesture", 0, 1);
+  await settle();
+  assert.equal(s.crossfades.length, 8);
+  for (const offset of [0, 4]) {
+    assert.equal(s.crossfades[offset].properties.opacity[0], 1 - shown);
+    assert.equal(s.crossfades[offset + 1].properties.opacity[0], shown);
+    assert.ok(
+      s.crossfades[offset + 2].properties.opacity[0].endsWith(`* ${1 - shown})`),
+    );
+    assert.ok(
+      s.crossfades[offset + 3].properties.opacity[0].endsWith(`* ${shown})`),
+    );
+  }
+  s.manager.finishSwitchAnimations();
+  s.event("MozSwipeGestureEnd");
+  await settle();
+  assert.deepEqual(s.failures, []);
+});
 
 test("a new drag retains its strip, essentials and grain crossfade when the old switch settles", async () => {
   const s = setup();

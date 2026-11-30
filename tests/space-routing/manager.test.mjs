@@ -32,13 +32,13 @@ modules.BrowserWindowTracker = {
   getOrderedWindows: () => windows.filter(win => !win.private),
 };
 modules.gZenSpaceRoutingAI = { classify: (...args) => classify(...args) };
-modules.ZenLittleWindow = { enabled: false };
+modules.ZenLittleWindow = {};
 globalThis.routingPolicy = policy;
 const asModule = text =>
   `data:text/javascript;base64,${Buffer.from(text).toString("base64")}`;
 const jsonFileModule = asModule(`export class JSONFile {
   constructor({dataPostProcessor}) { this.data = dataPostProcessor({}); }
-  async load() {}
+  async load() { this.dataReady = true; }
   saveSoon() {}
 }`);
 const policyModule = asModule(
@@ -64,7 +64,7 @@ const { nsZenSpaceRoutingManager: Manager } = await import(
 );
 
 function setup() {
-  modules.ZenLittleWindow = { enabled: false };
+  modules.ZenLittleWindow = {};
   const manager = new Manager();
   const win = new EventTarget();
   win.closed = false;
@@ -107,9 +107,9 @@ test("Little Window fallback preserves the principal and yields to a Space decis
   const little = [];
   const regular = [];
   modules.ZenLittleWindow = {
-    enabled: true,
     open: options => (little.push(options), {}),
   };
+  manager.setDefaultExternalRoute("little-window");
   const options = { allowLittleWindow: true, triggeringPrincipal: principal };
   const openRegular = (target, routed) => {
     assert.equal(target, win);
@@ -142,7 +142,8 @@ test("Background opens and Little Window refusal fall back to a regular Space on
   await manager.ready;
   let little = 0;
   const regular = [];
-  modules.ZenLittleWindow = { enabled: true, open: () => (++little, null) };
+  modules.ZenLittleWindow = { open: () => (++little, null) };
+  manager.setDefaultExternalRoute("little-window");
   const uri = { spec: "https://example.com/background" };
   const openRegular = () => regular.push(
     manager.onBeforeAddTab(uri.spec, { fromExternal: true }, win).targetRoute
@@ -463,4 +464,74 @@ test("prefers a normal window already displaying the resolved Space", async () =
     ),
     win
   );
+});
+
+
+test("an explicit LittleZen rule wins before Jev without an enabled getter", async () => {
+  const { manager, win } = setup();
+  await manager.ready;
+  rule(manager, "example.com", "little-window");
+  rule(manager, "example.com", "work");
+  classify = () => assert.fail("The first matching LittleZen rule is final");
+  const calls = [];
+  const principal = {};
+  modules.ZenLittleWindow = { open: options => (calls.push(options), {}) };
+  const uri = { spec: "https://example.com/little" };
+  await manager.openExternalURI(uri, win, () => assert.fail("No regular tab"), undefined, {
+    allowLittleWindow: true, triggeringPrincipal: principal,
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].triggeringPrincipal, principal);
+  assert.equal(calls[0].openerWindow, win);
+  assert.equal(calls[0].url, uri.spec);
+  assert.equal(manager.getDefaultExternalRoute(), "first-space", "A rule does not change the fallback");
+});
+
+test("a background LittleZen route falls back before loading and never switches Space", async () => {
+  const { manager, win } = setup();
+  await manager.ready;
+  win.gZenWorkspaces.activeWorkspace = "work";
+  win.gZenWorkspaces.changeWorkspace = () => assert.fail("Background must not switch Spaces");
+  modules.ZenLittleWindow = { open: () => assert.fail("Background must not open a window") };
+  classify = () => assert.fail("Manual route bypasses Jev");
+  rule(manager, "example.com", "little-window");
+  const uri = { spec: "https://example.com/background" };
+  const moved = [];
+  win.gZenWorkspaces.moveTabToWorkspace = (_, id) => moved.push(id);
+  await manager.openExternalURI(uri, win, target => {
+    const before = manager.onBeforeAddTab(uri.spec, { fromExternal: true }, target);
+    assert.equal(before.targetRoute, "first");
+    assert.equal(before.userContextId, 0, "The first load has the fallback container");
+    manager.onAfterAddTab(uri.spec, { parentNode: {} }, { fromExternal: true, inBackground: true }, target, before);
+  });
+  assert.deepEqual(moved, ["first"]);
+});
+
+test("LittleZen throws after opening are not retried in a regular window", async () => {
+  const { manager, win } = setup();
+  await manager.ready;
+  manager.setDefaultExternalRoute("little-window");
+  let attempts = 0;
+  modules.ZenLittleWindow = { open() { attempts++; throw Error("Unknown native outcome"); } };
+  await manager.openExternalURI({ spec: "https://example.com" }, win,
+    () => assert.fail("The unknown outcome must not open twice"), undefined, { allowLittleWindow: true });
+  assert.equal(attempts, 1);
+});
+
+test("inactive-desktop opener lookup only applies to explicit LittleZen routes and excludes private windows", async () => {
+  const { manager, win } = setup();
+  await manager.ready;
+  const uri = { spec: "https://example.com" };
+  let lookups = 0;
+  modules.BrowserWindowTracker.getTopWindow = options => {
+    lookups++;
+    assert.deepEqual(options, { private: false, allowFromInactiveWorkspace: true });
+    return win;
+  };
+  assert.equal(manager.getOpenerOnAnotherDesktop(uri), null);
+  assert.equal(lookups, 0);
+  rule(manager, "example.com", "little-window");
+  assert.equal(manager.getOpenerOnAnotherDesktop(uri), win);
+  win.private = true;
+  assert.equal(manager.getOpenerOnAnotherDesktop(uri), null);
 });

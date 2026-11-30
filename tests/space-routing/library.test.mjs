@@ -81,7 +81,6 @@ function setup() {
     ChromeUtils: {
       defineESModuleGetters(lazy) {
         lazy.gZenSpaceRoutingManager = manager;
-        lazy.ZenLittleWindow = { enabled: false };
         lazy.ZenSpaceRoutingAISettings = class {
           async init() {
             starts++;
@@ -173,4 +172,16 @@ test("closing or switching the Library section cancels pending AI initialization
   assert.equal(s.starts(), 2);
   s.section.disconnectedCallback();
   assert.equal(s.stops(), 2);
+});
+
+test("Library retains a LittleZen manual destination and labels it distinctly from first-Space fallback", () => {
+  const s = setup();
+  s.section.draft = { ...s.routes()[0], openIn: "little-window" };
+  const picker = templates(s.section.renderPanel());
+  assert.ok(picker.some(template => template.values.includes("little-window")));
+  click(s.section.renderPanel(), "zen-library-routing-save", s.section);
+  const saved = s.routes().find(route => route.id === "a");
+  assert.equal(saved.openIn, "little-window");
+  assert.ok(templates(s.section.renderItems()).some(template => template.values.includes("library-space-routing-little-window")));
+  assert.ok(templates(s.section.renderFooter()).some(template => template.values.includes("zen-space-routing-first-space")));
 });

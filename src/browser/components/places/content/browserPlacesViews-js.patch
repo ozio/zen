@@ -1,15 +1,18 @@
 diff --git a/browser/components/places/content/browserPlacesViews.js b/browser/components/places/content/browserPlacesViews.js
-index 229e7960fc461475426b538f3a5fdc134a99ebcf..22b0eb8e23fc56cd4d8892e3ecebe389ea00ce1f 100644
 --- a/browser/components/places/content/browserPlacesViews.js
 +++ b/browser/components/places/content/browserPlacesViews.js
-@@ -343,12 +343,23 @@ class PlacesViewBase {
- 
+@@ -357,15 +357,23 @@
+
      this._cleanPopup(aPopup);
- 
-+    let children = [];
-     let cc = resultNode.childCount;
+
+-    let cc =
+-      maxResults > 0
+-        ? Math.min(resultNode.childCount, maxResults)
+-        : resultNode.childCount;
 -    if (cc > 0) {
-+    for (let i = 0; i < cc; ++i) {
++    let limit = maxResults > 0 ? maxResults : Infinity;
++    let children = [];
++    for (let i = 0; i < resultNode.childCount && children.length < limit; ++i) {
 +      let child = resultNode.getChild(i);
 +      // Skip nodes that don't belong in current workspace
 +      if (PlacesUtils.nodeIsURI(child) || PlacesUtils.containerTypes.includes(child.type)) {
@@ -29,7 +32,7 @@ index 229e7960fc461475426b538f3a5fdc134a99ebcf..22b0eb8e23fc56cd4d8892e3ecebe389
          this._insertNewItemToPopup(child, fragment);
        }
        aPopup.insertBefore(fragment, aPopup._endMarker);
-@@ -406,6 +417,7 @@ class PlacesViewBase {
+@@ -423,6 +431,7 @@
            "scheme",
            PlacesUIUtils.guessUrlSchemeForUI(aPlacesNode.uri)
          );
@@ -37,10 +40,10 @@ index 229e7960fc461475426b538f3a5fdc134a99ebcf..22b0eb8e23fc56cd4d8892e3ecebe389
        } else if (PlacesUtils.containerTypes.includes(type)) {
          element = document.createXULElement("menu");
          element.setAttribute("container", "true");
-@@ -1076,25 +1088,33 @@ class PlacesToolbar extends PlacesViewBase {
+@@ -1094,25 +1103,33 @@
        this._rootElt.firstChild.remove();
      }
- 
+
 +    let visibleNodes = [];
      let cc = this._resultNode.childCount;
 -    if (cc > 0) {
@@ -67,10 +70,12 @@ index 229e7960fc461475426b538f3a5fdc134a99ebcf..22b0eb8e23fc56cd4d8892e3ecebe389
        let limit = await this._runBeforeFrameRender(() => {
          if (!this._isAlive) {
 -          return cc;
-+          return visibleNodes.length;
-         }
- 
+-        }
+-
 -        // Look for the first non-separator node.
++          return visibleNodes.length;
++        }
++
          let elt;
 -        while (startIndex < cc) {
 +        while (startIndex < visibleNodes.length) {
@@ -82,14 +87,14 @@ index 229e7960fc461475426b538f3a5fdc134a99ebcf..22b0eb8e23fc56cd4d8892e3ecebe389
            );
            ++startIndex;
            if (elt.localName != "toolbarseparator") {
-@@ -1102,15 +1122,12 @@ class PlacesToolbar extends PlacesViewBase {
+@@ -1120,15 +1137,12 @@
            }
          }
          if (!elt) {
 -          return cc;
 +          return visibleNodes.length;
          }
- 
+
          return window.promiseDocumentFlushed(() => {
 -          // We assume a button with just the icon will be more or less a square,
 -          // then compensate the measurement error by considering a larger screen
@@ -100,9 +105,9 @@ index 229e7960fc461475426b538f3a5fdc134a99ebcf..22b0eb8e23fc56cd4d8892e3ecebe389
 +          return Math.min(visibleNodes.length, parseInt((window.screen.width * 1.5) / size));
          });
        });
- 
-@@ -1120,7 +1137,7 @@ class PlacesToolbar extends PlacesViewBase {
- 
+
+@@ -1138,7 +1152,7 @@
+
        let fragment = document.createDocumentFragment();
        for (let i = startIndex; i < limit; ++i) {
 -        this._insertNewItem(this._resultNode.getChild(i), fragment);
@@ -110,7 +115,7 @@ index 229e7960fc461475426b538f3a5fdc134a99ebcf..22b0eb8e23fc56cd4d8892e3ecebe389
        }
        await new Promise(resolve => window.requestAnimationFrame(resolve));
        if (!this._isAlive) {
-@@ -1183,6 +1200,8 @@ class PlacesToolbar extends PlacesViewBase {
+@@ -1202,6 +1216,8 @@
            "scheme",
            PlacesUIUtils.guessUrlSchemeForUI(aChild.uri)
          );
@@ -118,8 +123,8 @@ index 229e7960fc461475426b538f3a5fdc134a99ebcf..22b0eb8e23fc56cd4d8892e3ecebe389
 +        button.addEventListener("command", gZenGlanceManager.openGlanceForBookmark.bind(gZenGlanceManager));
        }
      }
- 
-@@ -2395,7 +2414,7 @@ this.PlacesPanelview = class PlacesPanelview extends PlacesViewBase {
+
+@@ -2610,7 +2626,7 @@
          PlacesUIUtils.guessUrlSchemeForUI(placesNode.uri)
        );
        element.setAttribute("label", PlacesUIUtils.getBestTitle(placesNode));

@@ -366,8 +366,41 @@ class nsZenSpaceRoutingManager {
     return defaultWindow;
   }
 
+  /**
+   * @param {nsIURI} uri - A URI another application asked to have opened
+   * @returns {boolean} Whether it belongs in a little window rather than in
+   *   a space. Always false until the routes have been read.
+   */
+  shouldOpenExternalUriInLittleWindow(uri) {
+    return (
+      !!uri &&
+      !!this.#file?.dataReady &&
+      this.routeUri(uri.spec, { fromExternal: true }) === LITTLE_WINDOW_ROUTE
+    );
+  }
+
+  /**
+   * On Windows, the windows of other virtual desktops are not ones a link
+   * from another application gets opened in. A little window only needs one
+   * to open from though, so that no regular window has to be opened here.
+   *
+   * @param {nsIURI} uri - The URI about to be opened
+   * @returns {Window|null} A regular window of another virtual desktop when
+   *   the URI goes to a little window, which opens on the current one.
+   */
+  getOpenerOnAnotherDesktop(uri) {
+    if (!this.shouldOpenExternalUriInLittleWindow(uri)) {
+      return null;
+    }
+    const win = lazy.BrowserWindowTracker.getTopWindow({
+      private: false,
+      allowFromInactiveWorkspace: true,
+    });
+    return win && !lazy.PrivateBrowsingUtils.isWindowPrivate(win) ? win : null;
+  }
+
   get takesExternalUrisWithoutWindow() {
-    return lazy.ZenLittleWindow.enabled;
+    return true;
   }
 
   #openExternalUriInLittleWindow(uri, win, triggeringPrincipal) {
@@ -565,9 +598,7 @@ class nsZenSpaceRoutingManager {
         opensLittleWindow ? FIRST_SPACE_ROUTE : route,
         workspaces.activeWorkspace
       );
-      return opensLittleWindow &&
-        allowLittleWindow &&
-        lazy.ZenLittleWindow.enabled
+      return opensLittleWindow && allowLittleWindow
         ? { spaceId, littleWindow: true }
         : { spaceId };
     };
@@ -579,7 +610,6 @@ class nsZenSpaceRoutingManager {
       if (
         allowLittleWindow &&
         !lazy.PrivateBrowsingUtils.isWindowPrivate(win) &&
-        lazy.ZenLittleWindow.enabled &&
         this.routeUri(uriString, { fromExternal: true }) === LITTLE_WINDOW_ROUTE
       ) {
         return { reason: "disabled", spaceId: null, littleWindow: true };
@@ -589,7 +619,11 @@ class nsZenSpaceRoutingManager {
     const rule = this.findMatchingRoute(uriString);
     if (rule) {
       const destination =
-        [FIRST_SPACE_ROUTE, MOST_RECENT_SPACE_ROUTE].includes(rule.openIn) ||
+        [
+          FIRST_SPACE_ROUTE,
+          MOST_RECENT_SPACE_ROUTE,
+          LITTLE_WINDOW_ROUTE,
+        ].includes(rule.openIn) ||
         spaces.some(space => space.uuid === rule.openIn)
           ? rule.openIn
           : this.getDefaultExternalRoute();
@@ -909,13 +943,9 @@ class nsZenSpaceRoutingManager {
    * @returns {string} Returns the default route type for external links
    */
   getDefaultExternalRoute() {
-    const route = this.#file?.data?.defaultRouteExternal;
-    if (lazy.ZenLittleWindow.enabled) {
-      return route || LITTLE_WINDOW_ROUTE;
-    }
-    return route === LITTLE_WINDOW_ROUTE
-      ? MOST_RECENT_SPACE_ROUTE
-      : route || FIRST_SPACE_ROUTE;
+    // Preserve the fork's deterministic fallback until the user chooses
+    // another destination. LittleZen is always available as an explicit route.
+    return this.#file?.data?.defaultRouteExternal || FIRST_SPACE_ROUTE;
   }
 
   /**

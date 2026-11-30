@@ -1,8 +1,7 @@
 diff --git a/browser/components/tabbrowser/content/tab.mjs b/browser/components/tabbrowser/content/tab.mjs
-index 81c6e5dd4047fc7d57b5938e797a014c71d07cf9..12c55470bc166ecf610abb92bb96aa51f68455d3 100644
 --- a/browser/components/tabbrowser/content/tab.mjs
 +++ b/browser/components/tabbrowser/content/tab.mjs
-@@ -15,9 +15,11 @@ export class MozTabbrowserTab extends MozElements.MozTab {
+@@ -31,9 +31,11 @@
          <hbox class="tab-group-line"/>
        </vbox>
        <hbox class="tab-content" align="center">
@@ -14,7 +13,7 @@ index 81c6e5dd4047fc7d57b5938e797a014c71d07cf9..12c55470bc166ecf610abb92bb96aa51
            <html:img class="tab-icon-image" role="presentation" decoding="sync" />
            <image class="tab-sharing-icon-overlay" role="presentation"/>
            <image class="tab-icon-overlay" role="presentation"/>
-@@ -29,9 +31,11 @@ export class MozTabbrowserTab extends MozElements.MozTab {
+@@ -45,9 +47,11 @@
                pack="center"
                flex="1">
            <label class="tab-text tab-label" role="presentation"/>
@@ -27,7 +26,7 @@ index 81c6e5dd4047fc7d57b5938e797a014c71d07cf9..12c55470bc166ecf610abb92bb96aa51
        </hbox>
      </stack>
      `;
-@@ -113,7 +117,7 @@ export class MozTabbrowserTab extends MozElements.MozTab {
+@@ -136,7 +140,7 @@
        ".tab-content":
          "pinned,selected=visuallyselected,multiselected,titlechanged,attention",
        ".tab-icon-stack":
@@ -36,7 +35,7 @@ index 81c6e5dd4047fc7d57b5938e797a014c71d07cf9..12c55470bc166ecf610abb92bb96aa51
        ".tab-throbber": "fadein,pinned,busy,progress,selected=visuallyselected",
        ".tab-icon-pending":
          "fadein,pinned,busy,progress,selected=visuallyselected,pendingicon",
-@@ -121,9 +125,9 @@ export class MozTabbrowserTab extends MozElements.MozTab {
+@@ -144,9 +148,9 @@
          "src=image,requestcontextid,fadein,pinned,selected=visuallyselected,busy,crashed,sharing,pictureinpicture,pending,discarded",
        ".tab-sharing-icon-overlay": "sharing,selected=visuallyselected,pinned",
        ".tab-icon-overlay":
@@ -48,7 +47,7 @@ index 81c6e5dd4047fc7d57b5938e797a014c71d07cf9..12c55470bc166ecf610abb92bb96aa51
        ".tab-label-container": "pinned,selected=visuallyselected,labeldirection",
        ".tab-label":
          "text=label,accesskey,fadein,pinned,selected=visuallyselected,attention",
-@@ -221,7 +225,7 @@ export class MozTabbrowserTab extends MozElements.MozTab {
+@@ -246,7 +250,7 @@
    }
 
    set _visuallySelected(val) {
@@ -57,7 +56,7 @@ index 81c6e5dd4047fc7d57b5938e797a014c71d07cf9..12c55470bc166ecf610abb92bb96aa51
        return;
      }
 
-@@ -251,11 +255,25 @@ export class MozTabbrowserTab extends MozElements.MozTab {
+@@ -276,11 +280,25 @@
    }
 
    get visible() {
@@ -88,7 +87,7 @@ index 81c6e5dd4047fc7d57b5938e797a014c71d07cf9..12c55470bc166ecf610abb92bb96aa51
    }
 
    get hidden() {
-@@ -350,7 +368,7 @@ export class MozTabbrowserTab extends MozElements.MozTab {
+@@ -375,7 +393,7 @@
        return false;
      }
 
@@ -97,7 +96,7 @@ index 81c6e5dd4047fc7d57b5938e797a014c71d07cf9..12c55470bc166ecf610abb92bb96aa51
    }
 
    get lastAccessed() {
-@@ -436,9 +454,18 @@ export class MozTabbrowserTab extends MozElements.MozTab {
+@@ -461,9 +479,18 @@
 
    /** @returns {MozTabbrowserTabGroup|null} */
    get group() {
@@ -119,7 +118,7 @@ index 81c6e5dd4047fc7d57b5938e797a014c71d07cf9..12c55470bc166ecf610abb92bb96aa51
    }
 
    /** @returns {MozTabSplitViewWrapper|null} */
-@@ -521,6 +548,10 @@ export class MozTabbrowserTab extends MozElements.MozTab {
+@@ -546,6 +573,10 @@
        }
      }
 
@@ -130,15 +129,17 @@ index 81c6e5dd4047fc7d57b5938e797a014c71d07cf9..12c55470bc166ecf610abb92bb96aa51
      // If the previous target wasn't part of this tab then this is a mouseenter event.
      if (!this.contains(event.relatedTarget)) {
        this._mouseenter();
-@@ -550,6 +581,7 @@ export class MozTabbrowserTab extends MozElements.MozTab {
+@@ -575,6 +606,9 @@
      if (!this.contains(event.relatedTarget)) {
        this._mouseleave();
      }
-+      gZenPinnedTabManager.onResetPinButtonMouseOut(this);
++      if (event.target.classList.contains("tab-reset-pin-button")) {
++        gZenPinnedTabManager.onResetPinButtonMouseOut(this);
++      }
    }
 
    on_dragstart(event) {
-@@ -561,6 +593,7 @@ export class MozTabbrowserTab extends MozElements.MozTab {
+@@ -586,6 +620,7 @@
      if (event.eventPhase == Event.CAPTURING_PHASE) {
        this.style.MozUserFocus = "";
      } else if (
@@ -146,7 +147,7 @@ index 81c6e5dd4047fc7d57b5938e797a014c71d07cf9..12c55470bc166ecf610abb92bb96aa51
        event.target.classList?.contains("tab-close-button") ||
        gSharedTabWarning.willShowSharedTabWarning(this)
      ) {
-@@ -584,6 +617,8 @@ export class MozTabbrowserTab extends MozElements.MozTab {
+@@ -604,6 +639,8 @@
        this.style.MozUserFocus = "ignore";
      } else if (
        event.target.classList.contains("tab-close-button") ||
@@ -155,7 +156,7 @@ index 81c6e5dd4047fc7d57b5938e797a014c71d07cf9..12c55470bc166ecf610abb92bb96aa51
        event.target.classList.contains("tab-icon-overlay") ||
        event.target.classList.contains("tab-audio-button")
      ) {
-@@ -618,7 +653,7 @@ export class MozTabbrowserTab extends MozElements.MozTab {
+@@ -638,7 +675,7 @@
          }
        } else if (
          event.altKey &&
@@ -164,21 +165,25 @@ index 81c6e5dd4047fc7d57b5938e797a014c71d07cf9..12c55470bc166ecf610abb92bb96aa51
        ) {
          eventMaySelectTab = false;
        } else if (!this.selected && this.multiselected) {
-@@ -655,6 +690,10 @@ export class MozTabbrowserTab extends MozElements.MozTab {
+@@ -674,6 +711,10 @@
+
      this.style.MozUserFocus = "";
    }
-
++
 +    get glanceTab() {
 +      return this.querySelector("tab[zen-glance-tab]");
 +    }
-+
+
    on_click(event) {
      if (event.button != 0) {
-       return;
-@@ -678,14 +717,31 @@ export class MozTabbrowserTab extends MozElements.MozTab {
+@@ -698,14 +739,31 @@
            trigger: "alt_click",
          });
        }
+-      return;
+-    }
+-
+-    if (event.getModifierState("Accel") || event.shiftKey) {
 +        if (
 +          !event.target.classList.contains("tab-close-button") &&
 +          !event.target.classList.contains("tab-icon-overlay") &&
@@ -195,10 +200,9 @@ index 81c6e5dd4047fc7d57b5938e797a014c71d07cf9..12c55470bc166ecf610abb92bb96aa51
 +            });
 +          }
 +        }
-       return;
-     }
-
--    if (event.getModifierState("Accel") || event.shiftKey) {
++      return;
++    }
++
 +      if (event.shiftKey) {
        return;
      }
@@ -208,7 +212,7 @@ index 81c6e5dd4047fc7d57b5938e797a014c71d07cf9..12c55470bc166ecf610abb92bb96aa51
        gBrowser.multiSelectedTabsCount > 0 &&
        !event.target.classList.contains("tab-close-button") &&
        !event.target.classList.contains("tab-icon-overlay") &&
-@@ -697,8 +753,9 @@ export class MozTabbrowserTab extends MozElements.MozTab {
+@@ -717,8 +775,9 @@
      }
 
      if (
@@ -220,7 +224,7 @@ index 81c6e5dd4047fc7d57b5938e797a014c71d07cf9..12c55470bc166ecf610abb92bb96aa51
      ) {
        if (this.activeMediaBlocked) {
          if (this.multiselected) {
-@@ -716,7 +773,7 @@ export class MozTabbrowserTab extends MozElements.MozTab {
+@@ -736,7 +795,7 @@
        return;
      }
 
@@ -229,7 +233,7 @@ index 81c6e5dd4047fc7d57b5938e797a014c71d07cf9..12c55470bc166ecf610abb92bb96aa51
        if (this.multiselected) {
          gBrowser.removeMultiSelectedTabs({
            metricsContext: lazy.TabMetrics.userTriggeredContext(
-@@ -736,6 +793,14 @@ export class MozTabbrowserTab extends MozElements.MozTab {
+@@ -756,6 +815,14 @@
        // (see tabbrowser-tabs 'click' handler).
        gBrowser.tabContainer._blockDblClick = true;
      }
@@ -244,7 +248,7 @@ index 81c6e5dd4047fc7d57b5938e797a014c71d07cf9..12c55470bc166ecf610abb92bb96aa51
    }
 
    on_dblclick(event) {
-@@ -762,5 +827,7 @@ export class MozTabbrowserTab extends MozElements.MozTab {
+@@ -781,5 +848,7 @@
            lazy.TabMetrics.METRIC_SOURCE.TAB_STRIP
          ),
        });

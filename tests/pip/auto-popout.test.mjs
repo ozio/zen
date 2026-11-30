@@ -1,4 +1,5 @@
-// Requires a bootstrapped engine. Execute the canonical patches, not a copy of
+// Uses a bootstrapped engine, or an explicit pristine source directory for an
+// archive-materialized candidate. Execute the canonical patches, not a copy of
 // their policy, with actor/window creation boundaries replaced by test doubles.
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -22,9 +23,11 @@ function patched(target) {
     mkdirSync(join(dir, dirname(target)), { recursive: true });
     writeFileSync(
       join(dir, target),
-      execFileSync("git", ["show", `HEAD:${target}`], {
-        cwd: join(root, "engine"),
-      })
+      process.env.ZEN_PIP_PRISTINE_SOURCE
+        ? readFileSync(join(process.env.ZEN_PIP_PRISTINE_SOURCE, target))
+        : execFileSync("git", ["show", `HEAD:${target}`], {
+            cwd: join(root, "engine"),
+          })
     );
     const patch = readFileSync(
       join(

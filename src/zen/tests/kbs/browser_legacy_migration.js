@@ -228,3 +228,52 @@ add_task(async function test_devtools_keys_wait_for_their_keyset() {
     }
   }
 });
+
+add_task(async function test_legacy_migration_preserves_system_assignment() {
+  const keyset = document.getElementById("mainKeyset");
+  const key = document.createXULElement("key");
+  const id = "zen-test-legacy-system-assignment";
+  key.id = id;
+  key.setAttribute("oncommand", "void 0");
+  key.setAttribute("data-has-system-shortcut", "true");
+  key.setAttribute("key", "Y");
+  key.setAttribute("modifiers", "accel,shift");
+  key.setAttribute("data-builtin-key", "K");
+  key.setAttribute("data-builtin-modifiers", "accel");
+  keyset.append(key);
+
+  try {
+    await writeLegacy([
+      legacyEntry(id, { key: "k", modifiers: { accel: true } }),
+    ]);
+    await ZenKeyboardShortcuts.migrateLegacyShortcuts(window);
+    is(CustomKeys.getDefaultKey(id), null, "Legacy default is not customized");
+    is(key.getAttribute("key"), "Y", "System assignment stays active");
+    is(key.getAttribute("data-builtin-key"), "K", "Browser default is preserved");
+
+    await writeLegacy([
+      legacyEntry(id, { key: "z", modifiers: { accel: true } }),
+    ]);
+    await ZenKeyboardShortcuts.migrateLegacyShortcuts(window);
+    Assert.deepEqual(
+      CustomKeys.getDefaultKey(id),
+      { modifiers: "accel", key: "K" },
+      "A genuine legacy customization remembers the browser default"
+    );
+    is(key.getAttribute("key"), "Y", "Migration leaves the system key active");
+    is(key.getAttribute("modifiers"), "accel,shift", "System modifiers survive");
+    is(key.getAttribute("data-builtin-key"), "Z", "Customization is stored below the system layer");
+
+    CustomKeys.setZenConflict(id, "website");
+    is(key.getAttribute("zen-website-conflict"), "website", "Conflict policy stays visible to native commands");
+    ok(!key.hasAttribute("data-builtin-zen-website-conflict"), "Conflict policy is independent of system key assignments");
+
+    CustomKeys.resetKey(id);
+    is(key.getAttribute("data-builtin-key"), "K", "Reset restores the browser default");
+    is(key.getAttribute("key"), "Y", "Reset preserves the system key");
+  } finally {
+    CustomKeys.resetKey(id);
+    key.remove();
+    await IOUtils.remove(LEGACY_PATH, { ignoreAbsent: true });
+  }
+});

@@ -1,8 +1,8 @@
 diff --git a/browser/components/urlbar/UrlbarProviderTopSites.sys.mjs b/browser/components/urlbar/UrlbarProviderTopSites.sys.mjs
 --- a/browser/components/urlbar/UrlbarProviderTopSites.sys.mjs
 +++ b/browser/components/urlbar/UrlbarProviderTopSites.sys.mjs
-@@ -153,7 +153,21 @@
-       lazy.UrlbarPrefs.get("maxRichResults"),
+@@ -151,7 +151,21 @@
+       queryContext.maxResults,
        lazy.TOP_SITES_MAX_SITES_PER_ROW * UrlbarProviderTopSites.topSitesRows
      );
 -    sites = sites.slice(0, numTopSites);

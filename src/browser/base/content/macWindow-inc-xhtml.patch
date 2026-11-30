@@ -1,0 +1,11 @@
+diff --git a/browser/base/content/macWindow.inc.xhtml b/browser/base/content/macWindow.inc.xhtml
+--- a/browser/base/content/macWindow.inc.xhtml
++++ b/browser/base/content/macWindow.inc.xhtml
+@@ -26,6 +26,7 @@
+ <script src="chrome://browser/content/global-scripts.js"></script>
+
+ <script src="chrome://browser/content/nonbrowser-mac.js"></script>
++<script src="chrome://browser/content/zen-sets.js"></script>
+
+ # All sets except for popupsets (commands, keys, and stringbundles)
+ # *must* go into the browser-sets.inc.xhtml file so that they can be shared with

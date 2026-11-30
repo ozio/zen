@@ -379,9 +379,11 @@ test("native category, module, include and script package patch apply to Firefox
       mkdirSync(join(directory, dirname(path)), { recursive: true });
       writeFileSync(
         join(directory, path),
-        execFileSync("git", ["show", `HEAD:${path}`], {
-          cwd: join(root, "engine"),
-        })
+        process.env.ZEN_TEST_GECKO_SOURCE_ROOT
+          ? readFileSync(join(process.env.ZEN_TEST_GECKO_SOURCE_ROOT, path))
+          : execFileSync("git", ["show", `HEAD:${path}`], {
+              cwd: join(root, "engine"),
+            })
       );
       execFileSync("git", ["apply", "--"], {
         cwd: directory,
@@ -426,7 +428,7 @@ test("native category, module, include and script package patch apply to Firefox
     assert.match(sidebar, /data-action="open-mcp-settings"/);
     assert.match(
       readFileSync(join(settings, "ZenSettingsWindow.mjs"), "utf8"),
-      /"open-mcp-settings": \(\) => leaveFor\("paneZenMcp"\)/
+      /"open-mcp-settings":\s*"paneZenMcp"/
     );
     assert.doesNotMatch(js, /register_module\("paneZenCKS"/);
     assert.doesNotMatch(xhtml, /#include zenKeyboardShortcuts\.inc\.xhtml/);

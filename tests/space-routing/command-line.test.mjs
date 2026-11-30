@@ -7,15 +7,20 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 import vm from "node:vm";
 
-// Apply canonical source to this engine's committed Firefox base, never to an
-// already imported or hand-edited generated file.
+// Apply canonical source to pristine Firefox source, never to an already
+// imported or hand-edited generated file. An explicit raw source root lets
+// merge validation run before import; ordinary runs use the engine's Git base.
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const target = "browser/components/BrowserContentHandler.sys.mjs";
 const temp = mkdtempSync(join(tmpdir(), "zen-cli-"));
 let source;
 try {
   mkdirSync(join(temp, dirname(target)), { recursive: true });
-  writeFileSync(join(temp, target), execFileSync("git", ["show", `HEAD:${target}`], { cwd: join(root, "engine") }));
+  const pristineRoot = process.env.ZEN_TEST_GECKO_SOURCE_ROOT;
+  const pristineSource = pristineRoot
+    ? readFileSync(join(pristineRoot, target))
+    : execFileSync("git", ["show", `HEAD:${target}`], { cwd: join(root, "engine") });
+  writeFileSync(join(temp, target), pristineSource);
   execFileSync("git", ["apply", "--"], { cwd: temp, input: readFileSync(join(root, "src/browser/components/BrowserContentHandler-sys-mjs.patch")) });
   source = readFileSync(join(temp, target), "utf8");
 } finally {

@@ -1,15 +1,7 @@
 diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 --- a/widget/cocoa/nsCocoaWindow.mm
 +++ b/widget/cocoa/nsCocoaWindow.mm
-@@ -38,6 +38,7 @@
- #include "nsCocoaFeatures.h"
- #include "nsCocoaUtils.h"
- #include "nsComponentManagerUtils.h"
-+#include "nsContentUtils.h"
- #include "nsDeviceContext.h"
- #include "nsDocShell.h"
- #include "nsDragService.h"
-@@ -76,6 +77,7 @@
+@@ -76,6 +76,7 @@
 
  #import <objc/runtime.h>
  #include <algorithm>
@@ -17,7 +9,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
  #include "mozilla/AutoRestore.h"
  #include "mozilla/BasicEvents.h"
  #include "mozilla/Maybe.h"
-@@ -90,9 +92,12 @@
+@@ -90,9 +91,14 @@
  #include "mozilla/StaticPrefs_mozilla.h"
  #include "mozilla/StaticPrefs_ui.h"
  #include "mozilla/StaticPrefs_widget.h"
@@ -26,11 +18,13 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
  #include "mozilla/dom/Document.h"
 +#include "mozilla/dom/WheelEvent.h"
  #include "mozilla/layers/CompositorBridgeChild.h"
++#include "mozilla/ZenCommonUtils.h"
 +#include "mozilla/nsZenDragAndDrop.h"
++#include "nsContentUtils.h"
  #include "mozilla/widget/Screen.h"
 
  #ifdef ACCESSIBILITY
-@@ -564,9 +569,11 @@
+@@ -564,9 +570,11 @@
 
    // On macOS 10.14 and up CGEventPost won't work because of changes in macOS
    // to improve security. This code makes an NSEvent corresponding to the
@@ -45,7 +39,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    // https://chromium.googlesource.com/chromium/src.git/+/62.0.3178.1/ui/events/test/cocoa_test_event_utils.mm#38
    CGPoint location = CGEventGetLocation(cgEvent);
    location.y += NSMinY([[mChildView window] frame]);
-@@ -579,14 +586,100 @@
+@@ -579,9 +587,95 @@
 
    NSEvent* event = [NSEvent eventWithCGEvent:cgEvent];
    [event setValue:[mChildView window] forKey:@"_window"];
@@ -55,9 +49,9 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 +  }
 
    CFRelease(cgEvent);
-   return NS_OK;
-
-   NS_OBJC_END_TRY_BLOCK_RETURN(NS_ERROR_FAILURE);
++  return NS_OK;
++
++  NS_OBJC_END_TRY_BLOCK_RETURN(NS_ERROR_FAILURE);
 +}
 +
 +// NSEvent has no public magnify-event factory. This privileged Gecko testing
@@ -70,9 +64,9 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 +  CGFloat mTestMagnification;
 +  NSEventPhase mTestPhase;
 +  NSEventModifierFlags mTestModifiers;
- }
++}
 +@end
-
++
 +@implementation ZenTestMagnifyEvent
 +- (NSEventType)type {
 +  return NSEventTypeMagnify;
@@ -139,15 +133,10 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 +  if (!RoutePiPTrackpadEvent(event) && mChildView) {
 +    [mChildView magnifyWithEvent:event];
 +  }
-+  return NS_OK;
-+
-+  NS_OBJC_END_TRY_BLOCK_RETURN(NS_ERROR_FAILURE);
-+}
-+
- nsresult nsCocoaWindow::SynthesizeNativeTouchPoint(
-     uint32_t aPointerId, TouchPointerState aPointerState,
-     mozilla::LayoutDeviceIntPoint aPoint, double aPointerPressure,
-@@ -1420,6 +1513,184 @@
+   return NS_OK;
+
+   NS_OBJC_END_TRY_BLOCK_RETURN(NS_ERROR_FAILURE);
+@@ -1442,6 +1536,200 @@
  }
  @end
 
@@ -303,6 +292,22 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 +  UpdateWindowMaterial();
 +}
 +
++bool nsCocoaWindow::ZenShouldZoom() {
++  if (!mFloatsOverFullscreenApplications || !mWidgetListener) {
++    return true;
++  }
++  RefPtr<PresShell> presShell = mWidgetListener->GetPresShell();
++  RefPtr<Document> doc = presShell ? presShell->GetDocument() : nullptr;
++  if (!doc) {
++    return true;
++  }
++  bool shouldZoom = true;
++  nsContentUtils::DispatchTrustedEvent(doc, doc, u"ZenWindowWillZoom"_ns,
++                                       CanBubble::eYes, Cancelable::eYes,
++                                       &shouldZoom);
++  return shouldZoom;
++}
++
 +void nsCocoaWindow::UpdateWindowMaterial() {
 +  NS_OBJC_BEGIN_TRY_IGNORE_BLOCK;
 +
@@ -332,10 +337,12 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
  void nsCocoaWindow::UpdateWindowDraggingRegion(
      const LayoutDeviceIntRegion& aRegion) {
    // mChildView returns YES from mouseDownCanMoveWindow, so we need to put
-@@ -1451,6 +1722,460 @@
+@@ -1471,6 +1759,460 @@
+     [[mChildView window] setMovableByWindowBackground:NO];
+     [[mChildView window] setMovableByWindowBackground:YES];
    }
- }
-
++}
++
 +void nsCocoaWindow::UnregisterPiPTrackpad() {
 +  FinishPiPTrackpadCursor();
 +  if (sPiPMouseOwner == this) sPiPMouseOwner = nullptr;
@@ -370,7 +377,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 +  NS_OBJC_BEGIN_TRY_IGNORE_BLOCK;
 +
 +  if (!mIsPiPTrackpadWindow || !mWindow || mOnDestroyCalled ||
-+      mPiPType != PiPType::MediaPiP) {
++      mPiPType != PiPType::MediaPiP || !FloatsOverFullscreenApplications()) {
 +    return;
 +  }
 +  RefPtr<nsCocoaWindow> widget(this);
@@ -788,30 +795,28 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 +    owner->EndPiPTrackpadGesture(aEvent, point);
 +  }
 +  return true;
-+}
-+
- nsEventStatus nsCocoaWindow::DispatchAPZInputEvent(InputData& aEvent) {
-   APZEventResult result;
+ }
 
-@@ -2143,6 +2868,8 @@
- // Pinch zoom gesture.
+ nsEventStatus nsCocoaWindow::DispatchAPZInputEvent(InputData& aEvent) {
+@@ -2169,6 +2911,8 @@
  - (void)magnifyWithEvent:(NSEvent*)anEvent {
    NS_OBJC_BEGIN_TRY_IGNORE_BLOCK;
-+
-+  nsAutoRetainCocoaObject kungFuDeathGrip(self);
 
++  nsAutoRetainCocoaObject kungFuDeathGrip(self);
++
    if ([self maybeRollup:anEvent]) {
      return;
-@@ -2165,6 +2892,8 @@
-     return;
+   }
+@@ -2191,6 +2935,8 @@
    }
    mGestureState = eGestureState_MagnifyGesture;
-+
-+  RefPtr<nsCocoaWindow> geckoChildDeathGrip(mGeckoChild);
 
++  RefPtr<nsCocoaWindow> geckoChildDeathGrip(mGeckoChild);
++
    NSPoint locationInWindow =
        nsCocoaUtils::EventLocationForWindow(anEvent, [self window]);
-@@ -2209,7 +2938,7 @@
+   ScreenPoint position = ViewAs<ScreenPixel>(
+@@ -2234,7 +2980,7 @@
                            100.0 * (1.0 - [anEvent magnification]),
                            nsCocoaUtils::ModifiersForEvent(anEvent)};
 
@@ -820,7 +825,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 
    NS_OBJC_END_TRY_IGNORE_BLOCK;
  }
-@@ -2845,6 +3574,7 @@
+@@ -2870,6 +3616,7 @@
    }
 
    NSEventPhase phase = [theEvent phase];
@@ -828,30 +833,32 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    // Fire eWheelOperationStart/End events when 2 fingers touch/release the
    // touchpad.
    if (phase & NSEventPhaseMayBegin) {
-@@ -2859,11 +3589,9 @@
+@@ -2884,11 +3631,9 @@
                      forEvent:theEvent];
    }
 
 -  if (!mGeckoChild) {
-+  if (mGeckoChild != geckoChildDeathGrip) {
-     return;
-   }
+-    return;
+-  }
 -  RefPtr<nsCocoaWindow> geckoChildDeathGrip(mGeckoChild);
 -
++  if (mGeckoChild != geckoChildDeathGrip) {
++    return;
++  }
    NSPoint locationInWindow =
        nsCocoaUtils::EventLocationForWindow(theEvent, [self window]);
 
-@@ -2945,6 +3673,9 @@
-     wheelEvent.mLineOrPageDeltaY = lineOrPageDelta.y;
+@@ -2971,6 +3716,9 @@
      geckoChildDeathGrip->DispatchAPZWheelInputEvent(wheelEvent);
    }
-+
+
 +  // Ended can include a last nonzero finger delta: deliver it before release,
 +  // and release synchronously before the OS's subsequent momentum samples.
-
++
    NS_OBJC_END_TRY_IGNORE_BLOCK;
  }
-@@ -3994,7 +4725,9 @@
+
+@@ -4019,7 +4767,9 @@
  // NSDraggingDestination
  - (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)sender {
    MOZ_LOG(sCocoaLog, LogLevel::Info, ("ChildView draggingUpdated: entered\n"));
@@ -862,7 +869,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
  }
 
  // NSDraggingDestination
-@@ -4010,6 +4743,9 @@
+@@ -4035,6 +4785,9 @@
  - (BOOL)performDragOperation:(id<NSDraggingInfo>)sender {
    nsAutoRetainCocoaObject kungFuDeathGrip(self);
    BOOL handled = [self doDragAction:eDrop sender:sender] != NSDragOperationNone;
@@ -872,12 +879,13 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    NS_IF_RELEASE(mDragService);
    return handled;
  }
-@@ -5063,7 +5799,12 @@
+@@ -5090,7 +5843,12 @@
 
  nsCocoaWindow::~nsCocoaWindow() {
    NS_OBJC_BEGIN_TRY_IGNORE_BLOCK;
+-
 +  UnregisterPiPTrackpad();
-
++
 +  if (mIsBrowserWindow) {
 +    Preferences::UnregisterCallback(ZenWindowVibrancyPrefChanged,
 +                                    "zen.widget.macos.window-vibrancy", this);
@@ -885,7 +893,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    RemoveAllChildren();
    if (mWindow && mWindowMadeHere) {
      CancelAllTransitions();
-@@ -5430,6 +6171,7 @@
+@@ -5459,6 +6217,7 @@
      return;
    }
    mOnDestroyCalled = true;
@@ -893,7 +901,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 
    nsCOMPtr<nsIWidget> kungFuDeathGrip(this);
 
-@@ -5756,7 +6498,9 @@
+@@ -5785,7 +6544,9 @@
      } else {
        NS_OBJC_BEGIN_TRY_IGNORE_BLOCK;
        EnsureFrameIsOnScreen();
@@ -904,7 +912,27 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
            [mWindow respondsToSelector:@selector(setAnimationBehavior:)]) {
          NSWindowAnimationBehavior behavior;
          if (mIsAnimationSuppressed) {
-@@ -6567,6 +7311,9 @@
+@@ -6141,6 +6902,19 @@
+   return func;
+ }
+
++bool zen::ZenCommonUtils::IsActiveSpaceFullScreenInternal() {
++  using CGSSpaceGetTypeFunc = int (*)(CGSConnection, CGSSpaceID);
++  static const int kCGSSpaceTypeFullScreen = 4;
++  static auto GetSpaceType =
++      (CGSSpaceGetTypeFunc)dlsym(RTLD_DEFAULT, "CGSSpaceGetType");
++  CGSGetActiveSpaceFunc GetActiveSpace = GetCGSGetActiveSpaceFunc();
++  if (!GetSpaceType || !GetActiveSpace) {
++    return false;
++  }
++  CGSConnection cid = _CGSDefaultConnection();
++  return GetSpaceType(cid, GetActiveSpace(cid)) == kCGSSpaceTypeFullScreen;
++}
++
+ void nsCocoaWindow::GetWorkspaceID(nsAString& workspaceID) {
+   workspaceID.Truncate();
+   int32_t sid = GetWorkspaceID();
+@@ -6600,6 +7374,9 @@
 
  nsresult nsCocoaWindow::DoMakeFullScreen(bool aFullScreen,
                                           bool aUseSystemTransition) {
@@ -914,10 +942,11 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    if (!mWindow) {
      return NS_OK;
    }
-@@ -7223,6 +7970,15 @@
+@@ -7255,6 +8032,15 @@
+   }
 
    mInReportMoveEvent = false;
-
++
 +  if (sPiPMouseOwner == this) {
 +    RefPtr<nsCocoaWindow> widget(this);
 +    if (!DispatchPiPTrackpadEvent(PiPTrackpadPhase::MouseMove,
@@ -926,11 +955,21 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 +      CancelPiPInput();
 +    }
 +  }
+
+   NS_OBJC_END_TRY_IGNORE_BLOCK;
+ }
+@@ -7711,6 +8497,10 @@
+     SetSupportsNativeFullscreen(false);
+   }
+
++  // SyncAttributesToWidget can repeat this opt-in while the player is key.
++  // Keep physical magnify enabled without changing other floating windows.
++  UpdatePiPTrackpadWindowStyle();
 +
    NS_OBJC_END_TRY_IGNORE_BLOCK;
  }
 
-@@ -8130,6 +8886,9 @@
+@@ -8197,6 +8987,9 @@
  - (void)windowDidBecomeKey:(NSNotification*)aNotification {
    NS_OBJC_BEGIN_TRY_IGNORE_BLOCK;
 
@@ -940,18 +979,19 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    RollUpPopups();
    ChildViewMouseTracker::ReEvaluateMouseEnterState();
 
-@@ -8150,6 +8909,10 @@
+@@ -8217,8 +9010,9 @@
 
    RollUpPopups(nsIRollupListener::AllowAnimations::No);
 
-+  if (mGeckoWindow) {
-+    mGeckoWindow->UpdatePiPTrackpadWindowStyle();
-+  }
-+
-   ChildViewMouseTracker::ReEvaluateMouseEnterState();
-   TextInputHandler::EnsureSecureEventInputDisabled();
+-  if (mGeckoWindow) {
+-    mGeckoWindow->DispatchOcclusionEvent();
++  if (RefPtr<nsCocoaWindow> widget = mGeckoWindow) {
++    widget->UpdatePiPTrackpadWindowStyle();
++    widget->DispatchOcclusionEvent();
+   }
 
-@@ -8158,11 +8921,13 @@
+   ChildViewMouseTracker::ReEvaluateMouseEnterState();
+@@ -8229,11 +9023,13 @@
 
  - (void)windowWillMove:(NSNotification*)aNotification {
    RollUpPopups();
@@ -967,24 +1007,36 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    }
  }
 
-@@ -8331,6 +9096,13 @@
- @end
+@@ -8280,6 +9076,9 @@
+ }
+
+ - (BOOL)windowShouldZoom:(NSWindow*)window toFrame:(NSRect)proposedFrame {
++  if (mGeckoWindow && !mGeckoWindow->ZenShouldZoom()) {
++    return NO;
++  }
+   if (!mHasEverBeenZoomed && window.isZoomed) {
+     return NO;  // See bug 429954.
+   }
+@@ -8403,6 +9202,13 @@
 
  @implementation BaseWindow
-+
+
 +- (NSRect)constrainFrameRect:(NSRect)aFrame toScreen:(NSScreen*)aScreen {
 +  if (sPiPGestureFrameWindow == self) {
 +    return aFrame;
 +  }
 +  return [super constrainFrameRect:aFrame toScreen:aScreen];
 +}
-
++
  // AppKit clears NSWindowStyleMaskNonactivatingPanel from any window whose class
  // is not an NSPanel, in +[NSWindow _validateStyleMask:]. The Picture-in-Picture
-@@ -8349,6 +9121,17 @@
+ // player needs that bit on a plain window so it can float over another
+@@ -8420,6 +9226,17 @@
+   }
+   NSUInteger keep = aStyleMask & NSWindowStyleMaskNonactivatingPanel;
    return [super _validateStyleMask:(aStyleMask & ~keep)] | keep;
- }
-
++}
++
 +- (void)setZenNeverMain:(BOOL)aValue {
 +  mZenNeverMain = aValue;
 +}
@@ -994,8 +1046,6 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 +    return NO;
 +  }
 +  return [super canBecomeMainWindow];
-+}
-+
- // The frame of a window is implemented using undocumented NSView subclasses.
- // We offset the window buttons by overriding the method _closeButtonOrigin on
- // these frame view classes. The class which is
+ }
+
+ // The Picture-in-Picture player is non-activating so that it can float over

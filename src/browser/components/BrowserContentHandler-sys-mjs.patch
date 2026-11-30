@@ -112,17 +112,22 @@ diff --git a/browser/components/BrowserContentHandler.sys.mjs b/browser/componen
        Ci.nsIBrowserDOMWindow.OPEN_EXTERNAL |
          (forceAllowDataURI
            ? Ci.nsIBrowserDOMWindow.OPEN_FORCE_ALLOW_DATA_URI
-@@ -1330,8 +1399,42 @@
+@@ -1329,9 +1398,47 @@
+   let navWin = lazy.BrowserWindowTracker.getTopWindow({
      private: allowPrivate,
    });
-
 +  // Decide once before the first load, retaining the original location and
-+  // principal for either a regular tab or an explicitly enabled little window.
++  // principal for either a regular tab or a routed little window.
 +  const allowLittleWindow =
 +    !allowPrivate &&
 +    !forceAllowDataURI &&
 +    location != Ci.nsIBrowserDOMWindow.OPEN_NEWTAB_BACKGROUND &&
 +    lazy.gZenSpaceRoutingManager.takesExternalUrisWithoutWindow;
++  // A stand-in on another desktop is only an opener for foreground LittleZen.
++  // Background and private requests retain Firefox's own window selection.
++  if (!navWin && allowLittleWindow) {
++    navWin = lazy.gZenSpaceRoutingManager.getOpenerOnAnotherDesktop(uri);
++  }
 +  if (
 +    !allowPrivate &&
 +    (uri.schemeIs("https") || uri.schemeIs("http") || allowLittleWindow)
@@ -147,7 +152,7 @@ diff --git a/browser/components/BrowserContentHandler.sys.mjs b/browser/componen
 +      );
 +    return;
 +  }
-+
+
    if (navWin) {
 -    openInWindow(navWin);
 +    openInWindow(
@@ -156,7 +161,7 @@ diff --git a/browser/components/BrowserContentHandler.sys.mjs b/browser/componen
      return;
    }
 
-@@ -1765,6 +1868,17 @@
+@@ -1822,6 +1929,17 @@
      }
 
      if (urls.length) {

@@ -20,11 +20,15 @@ const temp = mkdtempSync(join(tmpdir(), "zen-adoption-"));
 let source;
 try {
   mkdirSync(join(temp, dirname(target)), { recursive: true });
+  // Pre-import candidates may use an explicitly supplied pristine release
+  // tree. Normal post-import runs keep reading the engine's unpatched Git base.
   writeFileSync(
     join(temp, target),
-    execFileSync("git", ["show", `HEAD:${target}`], {
-      cwd: join(root, "engine"),
-    })
+    process.env.ZEN_TEST_GECKO_SOURCE_ROOT
+      ? readFileSync(join(process.env.ZEN_TEST_GECKO_SOURCE_ROOT, target))
+      : execFileSync("git", ["show", `HEAD:${target}`], {
+          cwd: join(root, "engine"),
+        })
   );
   execFileSync("git", ["apply", "--"], {
     cwd: temp,

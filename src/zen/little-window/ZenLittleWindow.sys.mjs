@@ -3,39 +3,30 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 import { AppConstants } from "resource://gre/modules/AppConstants.sys.mjs";
-import { XPCOMUtils } from "resource://gre/modules/XPCOMUtils.sys.mjs";
 
 const lazy = {};
 
-XPCOMUtils.defineLazyPreferenceGetter(
-  lazy,
-  "enabled",
-  "zen.little-window.enabled",
-  false
-);
-
 ChromeUtils.defineESModuleGetters(lazy, {
   BrowserWindowTracker: "resource:///modules/BrowserWindowTracker.sys.mjs",
+  PictureInPicture:
+    "moz-src:///toolkit/components/pictureinpicture/PictureInPicture.sys.mjs",
   ZenSessionStore: "resource:///modules/zen/ZenSessionManager.sys.mjs",
   ZenWindowSync: "resource:///modules/zen/ZenWindowSync.sys.mjs",
 });
 
 const LITTLE_WINDOW_ATTRIBUTE = "zen-little-window";
 const LITTLE_WINDOW_URLBAR_ONLY_ATTRIBUTE = "zen-little-window-urlbar-only";
-const LITTLE_WINDOW_WIDTH = 960;
-const LITTLE_WINDOW_HEIGHT = 680;
+const LITTLE_WINDOW_WIDTH = 1200;
+const LITTLE_WINDOW_HEIGHT = 800;
 const LITTLE_WINDOW_BAR_WIDTH = 680;
 const LITTLE_WINDOW_BAR_HEIGHT = 66;
 const LITTLE_WINDOW_MIN_WIDTH = 400;
 const LITTLE_WINDOW_MIN_HEIGHT = 300;
 const LITTLE_WINDOW_STORE_ID = "zen-little-window";
 
-class nsZenLittleWindowService {
-  /** Whether little windows can be opened at all. */
-  get enabled() {
-    return lazy.enabled;
-  }
+const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
 
+class nsZenLittleWindowService {
   /**
    * The size of a little window that is showing a page: the one the user
    * last left one at, if any.
@@ -114,9 +105,6 @@ class nsZenLittleWindowService {
     triggeringPrincipal,
     fromAnotherApplication = false,
   } = {}) {
-    if (!this.enabled) {
-      return null;
-    }
     if (typeof userContextId != "number") {
       userContextId = this.isLittleWindow(openerWindow)
         ? openerWindow.gZenLittleWindow?.userContextId
@@ -154,14 +142,11 @@ class nsZenLittleWindowService {
       ? this.windowSize
       : { width: LITTLE_WINDOW_BAR_WIDTH, height: LITTLE_WINDOW_BAR_HEIGHT };
     let features = `width=${width},height=${height},centerscreen`;
-    const screen = openerWindow?.screen;
-    if (screen) {
-      const left = Math.round(
-        screen.availLeft + (screen.availWidth - width) / 2
-      );
-      const top = Math.round(
-        screen.availTop + (screen.availHeight - height) / 2
-      );
+    const position =
+      (url && this.#positionAtPointer(width, height, openerWindow)) ||
+      this.#positionAtCenter(width, height, openerWindow?.screen);
+    if (position) {
+      const { left, top } = position;
       features = `width=${width},height=${height},left=${left},top=${top}`;
     }
     const win = lazy.BrowserWindowTracker.openWindow({
@@ -173,7 +158,73 @@ class nsZenLittleWindowService {
     win._zenStartupUnsyncedUserContextId = userContextId;
     win._zenReturnsToPreviousApplication =
       fromAnotherApplication || !Services.focus.activeWindow;
+    if (fromAnotherApplication) {
+      // eslint-disable-next-line mozilla/valid-services
+      Services.zen.keepWindowsBehindPreviousApplication();
+    }
     return win;
+  }
+
+  #positionAtCenter(width, height, screen) {
+    if (!screen) {
+      return null;
+    }
+    return {
+      left: Math.round(screen.availLeft + (screen.availWidth - width) / 2),
+      top: Math.round(screen.availTop + (screen.availHeight - height) / 2),
+    };
+  }
+
+  /**
+   * Centered on the mouse pointer, which is where the link was used, and kept
+   * within the display under it.
+   *
+   * @param {number} width In CSS pixels.
+   * @param {number} height In CSS pixels.
+   * @param {Window} [openerWindow]
+   * @returns {{left: number, top: number}|null} For the features of the
+   *   window, or null when the pointer position is not known.
+   */
+  #positionAtPointer(width, height, openerWindow) {
+    const x = {};
+    const y = {};
+    // eslint-disable-next-line mozilla/valid-services
+    if (!Services.zen.getPointerPosition(x, y)) {
+      return null;
+    }
+    const cssToDesktopScale = ({
+      defaultCSSScaleFactor,
+      contentsScaleFactor,
+    }) => defaultCSSScaleFactor / contentsScaleFactor;
+
+    const screen = lazy.PictureInPicture.getWorkingScreen(x.value, y.value);
+    const [availLeft, availTop, availWidth, availHeight] =
+      lazy.PictureInPicture.getAvailScreenSize(screen);
+    const desktopWidth = width * cssToDesktopScale(screen);
+    const desktopHeight = height * cssToDesktopScale(screen);
+    const left = clamp(
+      x.value - desktopWidth / 2,
+      availLeft,
+      availLeft + availWidth - desktopWidth
+    );
+    const top = clamp(
+      y.value - desktopHeight / 2,
+      availTop,
+      availTop + availHeight - desktopHeight
+    );
+
+    // The window watcher reads left and top in the CSS pixels of the opener,
+    // or of the primary screen without one.
+    const featuresScale = openerWindow
+      ? openerWindow.devicePixelRatio / openerWindow.desktopToDeviceScale
+      : cssToDesktopScale(
+          Cc["@mozilla.org/gfx/screenmanager;1"].getService(Ci.nsIScreenManager)
+            .primaryScreen
+        );
+    return {
+      left: Math.round(left / featuresScale),
+      top: Math.round(top / featuresScale),
+    };
   }
 
   /**
@@ -259,9 +310,14 @@ class nsZenLittleWindowService {
    * @param {object} aParams What openLinkIn() takes.
    */
   async openInRegularWindow(aUrl, aParams) {
-    const target =
-      lazy.ZenWindowSync.firstSyncedWindow ?? (await this.#openSpacesWindow());
+    const target = await this.promiseRegularWindow();
     target.openLinkIn(aUrl, "tab", { ...aParams, inBackground: false });
+  }
+
+  async promiseRegularWindow() {
+    return (
+      lazy.ZenWindowSync.firstSyncedWindow ?? (await this.#openSpacesWindow())
+    );
   }
 
   /**

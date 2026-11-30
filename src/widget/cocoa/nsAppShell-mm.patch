@@ -1,11 +1,10 @@
 diff --git a/widget/cocoa/nsAppShell.mm b/widget/cocoa/nsAppShell.mm
-index 5bdd7894..9dcea811 100644
 --- a/widget/cocoa/nsAppShell.mm
 +++ b/widget/cocoa/nsAppShell.mm
-@@ -187,7 +187,12 @@ - (void)run {
-
- - (void)sendEvent:(NSEvent*)anEvent {
-   mozilla::BackgroundHangMonitor().NotifyActivity();
+@@ -266,7 +266,12 @@
+     }
+     return;
+   }
 -  [super sendEvent:anEvent];
 +  if (!nsCocoaWindow::RoutePiPTrackpadEvent(anEvent)) {
 +    [super sendEvent:anEvent];
