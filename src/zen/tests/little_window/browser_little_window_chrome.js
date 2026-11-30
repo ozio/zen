@@ -144,6 +144,20 @@ add_task(async function test_little_window_shows_its_downloads() {
 
   const status = card.querySelector(".zen-little-window-download-status");
   ok(!status.getBoundingClientRect().width, "Nothing to report until it runs");
+  download.canceled = true;
+  download._notifyChange();
+  ok(card.hasAttribute("failed"), "A cancelled download has a status");
+  Assert.greater(
+    status.getBoundingClientRect().width,
+    0,
+    "Cancellation is shown"
+  );
+  download.canceled = false;
+  download.error = { becauseSourceFailed: true };
+  download._notifyChange();
+  ok(card.hasAttribute("failed"), "An actual download error has a status");
+  Assert.greater(status.getBoundingClientRect().width, 0, "The error is shown");
+  download.error = null;
   download.stopped = false;
   download.hasProgress = true;
   download.progress = 40;

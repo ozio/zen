@@ -14,7 +14,7 @@ function hasPage(win, url) {
 }
 
 add_task(async function test_little_window_new_tabs_stay_in_it() {
-  const win = await openLittleWindow({ url: TEST_URL });
+  const win = await openLittleWindowWithPage({ url: TEST_URL });
   const tabs = gBrowser.tabs.length;
 
   win.openTrustedLinkIn(OTHER_URL, "tab");
