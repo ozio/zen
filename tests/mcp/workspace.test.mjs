@@ -315,8 +315,12 @@ function environment(options = {}) {
           this.selectedTab = allTabs(win)[0] ?? null;
         }
       },
-      discardBrowser(tab) {
-        if (tab === this.selectedTab || tab.media?.playing) {
+      discardBrowser(tab, { forceDiscard = false } = {}) {
+        if (
+          tab === this.selectedTab ||
+          tab.media?.playing ||
+          (tab.dialogOpen && !forceDiscard)
+        ) {
           return false;
         }
         tab.loaded = false;
@@ -1638,6 +1642,7 @@ test("pin saved/current URL, rename, reset, replace, unload and conflict-aware u
   });
   assert.equal(tab._zenPinnedInitialState.entry.url, "https://new-home.test");
   tab.loaded = true;
+  tab.dialogOpen = true;
   await e.execute("zen_pins", {
     windowId: e.win.id,
     action: "unload",
@@ -1654,8 +1659,13 @@ test("native discard restrictions, cancellation, empty future rules and bounded 
   playing.loaded = true;
   playing.media = { playing: true };
   selected.loaded = true;
+  const dialogTab = e.add();
+  dialogTab.loaded = true;
+  dialogTab.dialogOpen = true;
   const discarded = await e.planApply({ action: "discard" });
   assert.equal(discarded.summary.blocked, 2);
+  assert.equal(discarded.summary.discarded, 1);
+  assert.equal(dialogTab.loaded, false);
   const empty = await e.planApply({ action: "sort", tabIds: [] });
   assert.equal(empty.undoable, false);
   const cancel = new AbortController();

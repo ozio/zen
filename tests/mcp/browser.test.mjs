@@ -214,8 +214,8 @@ function fixture(count = 3) {
     unpinTab(tab) {
       tab.pinned = false;
     },
-    discardBrowser(tab) {
-      if (tab === this.selectedTab) {
+    discardBrowser(tab, { forceDiscard = false } = {}) {
+      if (tab === this.selectedTab || (tab.dialogOpen && !forceDiscard)) {
         return false;
       }
       tab.linkedPanel = null;
@@ -481,6 +481,16 @@ test("pin/mute/move return actual changed state and do not affect other tabs", a
     execute(provider, "zen_tab", { action: "move", tabId: a.mcpId }),
     "invalid_argument",
   );
+});
+
+test("explicit discard forces dialog dismissal through the Gecko options API", async () => {
+  const { win, provider } = fixture();
+  const tab = win.gZenWorkspaces.allStoredTabs[1];
+  tab.linkedPanel = "loaded-panel";
+  tab.dialogOpen = true;
+  await execute(provider, "zen_tab", { action: "discard", tabId: tab.mcpId });
+  assert.equal(tab.linkedPanel, null);
+  assert.equal(tab.hasAttribute("discarded"), true);
 });
 
 test("failed essential-space moves validate before adopting the tab", async () => {

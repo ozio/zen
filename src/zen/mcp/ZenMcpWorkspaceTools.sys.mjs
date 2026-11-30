@@ -53,15 +53,15 @@ const LIMIT = 32;
 const SELECTION_TTL = 5 * 60 * 1000;
 const OPERATION_TTL = 30 * 60 * 1000;
 const MAX_SESSION_BYTES = 32 * 1024 * 1024;
-const owner = tab => tab.ownerGlobal ?? tab.documentGlobal;
-const abort = signal =>
+const owner = (tab) => tab.ownerGlobal ?? tab.documentGlobal;
+const abort = (signal) =>
   requireValue(
     !signal?.aborted,
     "cancelled",
-    "Request cancelled; inspect its operation receipt before issuing another mutation"
+    "Request cancelled; inspect its operation receipt before issuing another mutation",
   );
-const jsonClone = value => JSON.parse(JSON.stringify(value));
-const errorInfo = error => ({
+const jsonClone = (value) => JSON.parse(JSON.stringify(value));
+const errorInfo = (error) => ({
   code: error.code ?? "native_error",
   message: String(error.message ?? error).slice(0, 512),
 });
@@ -85,7 +85,7 @@ function expressionSource(source) {
       source.length <= 8192 &&
       !/\bimport\b/.test(source),
     "invalid_expression",
-    "Lambda must be at most 8192 characters and cannot import modules"
+    "Lambda must be at most 8192 characters and cannot import modules",
   );
   return source;
 }
@@ -98,7 +98,7 @@ function createExpressionWorker(source) {
     .getProtocolHandler("resource")
     .QueryInterface(Ci.nsIResProtocolHandler);
   const url = URL.createObjectURL(
-    new Blob([source], { type: "text/javascript" })
+    new Blob([source], { type: "text/javascript" }),
   );
   const cleanup = () => {
     try {
@@ -135,9 +135,9 @@ function pinMode(pinned, essential) {
 
 function groupsNeededForRestore(layout, selected, groupIds) {
   const definitions = new Map(
-    layout.groups.map(group => [group.groupId, group])
+    layout.groups.map((group) => [group.groupId, group]),
   );
-  const needed = new Set(groupIds.filter(id => definitions.has(id)));
+  const needed = new Set(groupIds.filter((id) => definitions.has(id)));
   for (const definition of definitions.values()) {
     let parent = definition.parentGroupId;
     while (parent) {
@@ -167,7 +167,7 @@ export class ZenMcpWorkspaceTools {
       id = uuid,
       createWorker = createExpressionWorker,
       workerTimeout = 500,
-    } = {}
+    } = {},
   ) {
     this.service = service;
     this.now = now;
@@ -191,14 +191,14 @@ export class ZenMcpWorkspaceTools {
         "Read Spaces, folder/group tree and compact tab descriptors without loading discarded tabs.",
         { windowId: schema.string, ...PAGE },
         ["windowId"],
-        { readOnly: true, openWorld: false }
+        { readOnly: true, openWorld: false },
       ),
       makeTool(
         "zen_tabs_query",
         "Select tabs with one reusable filter. Returns a client-owned five-minute selection, count and revision. Text conditions support equals/contains/glob/regex. duplicates keeps containers separate by default. Lambdas run over immutable descriptors in a disposable worker.",
         { ...select, ...PAGE },
         ["windowId"],
-        { readOnly: true, openWorld: false }
+        { readOnly: true, openWorld: false },
       ),
       makeTool(
         "zen_tabs_plan",
@@ -254,19 +254,19 @@ export class ZenMcpWorkspaceTools {
           },
         },
         ["windowId", "action"],
-        { readOnly: true, openWorld: false }
+        { readOnly: true, openWorld: false },
       ),
       makeTool(
         "zen_tabs_apply",
         "Apply a preview once, if its relevant state still matches. Returns per-item outcomes and an operation receipt even for partial completion. Repeating the same planId never repeats effects.",
         { planId: schema.string },
-        ["planId"]
+        ["planId"],
       ),
       makeTool(
         "zen_tabs_undo",
         "Undo an owned operation within thirty minutes only while its resulting state is unchanged. Restores batch-close SessionStore snapshots; reports conflicts instead of overwriting later user changes.",
         { operationId: schema.string },
-        ["operationId"]
+        ["operationId"],
       ),
       makeTool(
         "zen_pins",
@@ -280,12 +280,12 @@ export class ZenMcpWorkspaceTools {
             "replace",
             "setUrl",
             "rename",
-            "unload"
+            "unload",
           ),
           url: schema.string,
           title: schema.string,
         },
-        ["windowId", "action"]
+        ["windowId", "action"],
       ),
     ];
   }
@@ -350,7 +350,7 @@ export class ZenMcpWorkspaceTools {
   put(map, client, record, ttl) {
     this.prune();
     const owned = [...map.entries()].filter(
-      ([, value]) => value.clientId === client.id
+      ([, value]) => value.clientId === client.id,
     );
     if (map === this.selections) {
       while (owned.length >= 128) {
@@ -379,29 +379,29 @@ export class ZenMcpWorkspaceTools {
     requireValue(
       owned.length < (map === this.selections ? 128 : LIMIT),
       "receipt_limit",
-      "Too many retained receipts; wait for expiration or finish prior operations"
+      "Too many retained receipts; wait for expiration or finish prior operations",
     );
     if (map === this.operations && record.sessions) {
-      const size = sessions =>
+      const size = (sessions) =>
         sessions
           ? [...sessions.values()].reduce(
               (sum, state) => sum + state.length * 2,
-              0
+              0,
             )
           : 0;
       const total = [...map.values()].reduce(
         (sum, value) => sum + size(value.sessions),
-        0
+        0,
       );
       const clientTotal = owned.reduce(
         (sum, [, value]) => sum + size(value.sessions),
-        0
+        0,
       );
       requireValue(
         clientTotal + size(record.sessions) <= MAX_SESSION_BYTES &&
           total + size(record.sessions) <= 4 * MAX_SESSION_BYTES,
         "recovery_limit",
-        "Retained close snapshots reached the memory budget"
+        "Retained close snapshots reached the memory budget",
       );
     }
     const id = this.id();
@@ -419,7 +419,7 @@ export class ZenMcpWorkspaceTools {
     requireValue(
       record && record.clientId === client.id,
       `unknown_${kind}`,
-      `${kind} is unknown, expired or belongs to another client`
+      `${kind} is unknown, expired or belongs to another client`,
     );
     return record;
   }
@@ -429,12 +429,12 @@ export class ZenMcpWorkspaceTools {
       this.operations,
       operationId,
       client,
-      "operation"
+      "operation",
     );
     requireValue(
       !operation.running,
       "operation_running",
-      "Cannot release an active operation"
+      "Cannot release an active operation",
     );
     this.operations.delete(operationId);
     for (const [id, plan] of this.plans) {
@@ -449,7 +449,7 @@ export class ZenMcpWorkspaceTools {
     requireValue(
       !plan.running && !plan.operationId,
       "plan_in_use",
-      "Only an unapplied preview can be released"
+      "Only an unapplied preview can be released",
     );
     this.plans.delete(planId);
   }
@@ -458,10 +458,10 @@ export class ZenMcpWorkspaceTools {
     return this.service
       .listTabs(win)
       .filter(
-        tab =>
+        (tab) =>
           !tab.closing &&
           !tab.hasAttribute("zen-empty-tab") &&
-          !tab.hasAttribute("zen-glance-tab")
+          !tab.hasAttribute("zen-glance-tab"),
       );
   }
 
@@ -520,7 +520,7 @@ export class ZenMcpWorkspaceTools {
   }
 
   describe(win) {
-    return this.tabs(win).map(tab => this.descriptor(tab));
+    return this.tabs(win).map((tab) => this.descriptor(tab));
   }
 
   sidebar(args) {
@@ -530,10 +530,10 @@ export class ZenMcpWorkspaceTools {
       window: this.browser.windowState(win),
       spaces: win.gZenWorkspaces
         .getWorkspaces()
-        .map(space => this.browser.spaceState(win, space)),
+        .map((space) => this.browser.spaceState(win, space)),
       groups: this.browser
         .allGroups(win)
-        .map(group => this.browser.groupState(win, group)),
+        .map((group) => this.browser.groupState(win, group)),
       ...paginate(tabs, args),
     };
   }
@@ -543,7 +543,7 @@ export class ZenMcpWorkspaceTools {
     requireValue(
       items.length <= 10000 && JSON.stringify(items).length <= 16 * 1024 * 1024,
       "selection_too_large",
-      "Selection exceeds worker data limit; narrow the window first"
+      "Selection exceeds worker data limit; narrow the window first",
     );
     // Parse caller expressions as module source, avoiding system-principal
     // eval/Function, which Gecko's CSP forbids. The unconditional first call
@@ -576,28 +576,28 @@ export class ZenMcpWorkspaceTools {
           finish(
             new McpToolError(
               "lambda_timeout",
-              "Tab expression exceeded its worker time budget"
-            )
+              "Tab expression exceeded its worker time budget",
+            ),
           ),
-        this.workerTimeout
+        this.workerTimeout,
       );
       worker.onerror = () =>
         finish(
-          new McpToolError("lambda_failed", "Tab expression worker failed")
+          new McpToolError("lambda_failed", "Tab expression worker failed"),
         );
-      worker.onmessage = event => {
+      worker.onmessage = (event) => {
         const data = event.data;
         if (data?.error) {
           finish(new McpToolError("invalid_expression", data.error));
           return;
         }
-        const allowed = new Set(items.map(item => item.tabId));
+        const allowed = new Set(items.map((item) => item.tabId));
         if (
           !data ||
           !Array.isArray(data.ids) ||
           data.ids.length > items.length ||
           new Set(data.ids).size !== data.ids.length ||
-          !data.ids.every(id => allowed.has(id)) ||
+          !data.ids.every((id) => allowed.has(id)) ||
           (data.keys !== null &&
             (!Array.isArray(data.keys) ||
               data.keys.length !== data.ids.length ||
@@ -606,8 +606,8 @@ export class ZenMcpWorkspaceTools {
           finish(
             new McpToolError(
               "invalid_lambda_result",
-              "Worker returned invalid tab IDs or keys"
-            )
+              "Worker returned invalid tab IDs or keys",
+            ),
           );
           return;
         }
@@ -618,7 +618,7 @@ export class ZenMcpWorkspaceTools {
           jsonClone({
             items,
             filter: args.filter ?? {},
-          })
+          }),
         );
       } catch (error) {
         finish(error);
@@ -631,7 +631,7 @@ export class ZenMcpWorkspaceTools {
     requireValue(
       win || (Array.isArray(args.tabIds) && !args.selectionId),
       "missing_window",
-      "Filter selections need windowId; explicit tabIds may span windows"
+      "Filter selections need windowId; explicit tabIds may span windows",
     );
     if (args.selectionId) {
       requireValue(
@@ -639,27 +639,27 @@ export class ZenMcpWorkspaceTools {
           args.filter === undefined &&
           args.filterLambda === undefined,
         "ambiguous_selection",
-        "selectionId cannot be combined with IDs or filters"
+        "selectionId cannot be combined with IDs or filters",
       );
       const selected = this.get(
         this.selections,
         args.selectionId,
         client,
-        "selection"
+        "selection",
       );
       requireValue(
         selected.windowId === args.windowId,
         "wrong_window",
-        "Selection belongs to another window"
+        "Selection belongs to another window",
       );
-      const tabs = selected.ids.map(id => this.browser.tab(id, win));
+      const tabs = selected.ids.map((id) => this.browser.tab(id, win));
       requireValue(
         revision(
-          tabs.map(tab => this.descriptor(tab)),
-          { selection: true }
+          tabs.map((tab) => this.descriptor(tab)),
+          { selection: true },
         ) === selected.signature,
         "selection_conflict",
-        "Selected tab state changed; query again before acting"
+        "Selected tab state changed; query again before acting",
       );
       return tabs;
     }
@@ -667,35 +667,35 @@ export class ZenMcpWorkspaceTools {
       args.tabIds === undefined ||
         (Array.isArray(args.tabIds) &&
           new Set(args.tabIds).size === args.tabIds.length &&
-          args.tabIds.every(id => typeof id === "string")),
+          args.tabIds.every((id) => typeof id === "string")),
       "invalid_argument",
-      "tabIds must be unique explicit IDs"
+      "tabIds must be unique explicit IDs",
     );
     const tabs = args.tabIds
-      ? args.tabIds.map(id => this.browser.tab(id, win))
+      ? args.tabIds.map((id) => this.browser.tab(id, win))
       : this.tabs(win);
     if (!args.filter && args.filterLambda === undefined) {
       return tabs;
     }
-    const before = tabs.map(tab => this.descriptor(tab));
+    const before = tabs.map((tab) => this.descriptor(tab));
     const selected = await this.evaluate(before, args, signal);
     requireValue(
       revision(
-        tabs.map(tab =>
-          this.descriptor(this.browser.tab(this.service.tabId(tab), win))
+        tabs.map((tab) =>
+          this.descriptor(this.browser.tab(this.service.tabId(tab), win)),
         ),
-        { selection: true }
+        { selection: true },
       ) === revision(before, { selection: true }),
       "selection_conflict",
-      "Tabs changed while evaluating the filter"
+      "Tabs changed while evaluating the filter",
     );
-    const byId = new Map(tabs.map(tab => [this.service.tabId(tab), tab]));
-    return selected.ids.map(id => byId.get(id));
+    const byId = new Map(tabs.map((tab) => [this.service.tabId(tab), tab]));
+    return selected.ids.map((id) => byId.get(id));
   }
 
   async query(args, client, signal) {
     const tabs = await this.resolveTargets(args, client, signal);
-    const items = tabs.map(tab => this.descriptor(tab));
+    const items = tabs.map((tab) => this.descriptor(tab));
     // Paged reads of an existing selection reuse its identity and deadline.
     const existing =
       args.selectionId &&
@@ -708,11 +708,11 @@ export class ZenMcpWorkspaceTools {
         client,
         {
           windowId: args.windowId,
-          ids: items.map(item => item.tabId),
+          ids: items.map((item) => item.tabId),
           signature: revision(items, { selection: true }),
           revision: version,
         },
-        SELECTION_TTL
+        SELECTION_TTL,
       );
     return {
       ...paginate(items, args),
@@ -724,36 +724,36 @@ export class ZenMcpWorkspaceTools {
 
   signature(windows) {
     return JSON.stringify(
-      windows.map(win => ({
+      windows.map((win) => ({
         id: this.service.windowId(win),
         tabs: revision(
           this.describe(win).sort((a, b) => a.tabId.localeCompare(b.tabId)),
-          { layout: true }
+          { layout: true },
         ),
         orders: this.captureOrders(win)
-          .map(order => JSON.stringify(order))
+          .map((order) => JSON.stringify(order))
           .sort(),
         groups: this.browser
           .allGroups(win)
-          .map(group => this.browser.groupState(win, group))
+          .map((group) => this.browser.groupState(win, group))
           .sort((a, b) => a.groupId.localeCompare(b.groupId)),
-      }))
+      })),
     );
   }
 
   group(win, id) {
-    const group = this.browser.allGroups(win).find(item => item.id === id);
+    const group = this.browser.allGroups(win).find((item) => item.id === id);
     requireValue(
       group,
       "unknown_group",
-      "Group or folder is no longer in this window"
+      "Group or folder is no longer in this window",
     );
     return group;
   }
 
   groupTabs(group) {
     return Array.from(group.tabs).filter(
-      tab => !tab.hasAttribute("zen-empty-tab")
+      (tab) => !tab.hasAttribute("zen-empty-tab"),
     );
   }
 
@@ -797,7 +797,7 @@ export class ZenMcpWorkspaceTools {
     const explicit = new Set(groups);
     const enclosing = new Set();
     for (const group of groups) {
-      this.groupTabs(group).forEach(tab => selected.add(tab));
+      this.groupTabs(group).forEach((tab) => selected.add(tab));
       for (let parent = group.group; parent; parent = parent.group) {
         enclosing.add(parent);
       }
@@ -811,13 +811,13 @@ export class ZenMcpWorkspaceTools {
           explicit.has(group) ||
           (!enclosing.has(group) &&
             members.length &&
-            members.every(member => selected.has(member)))
+            members.every((member) => selected.has(member)))
         ) {
           item = group;
         } else if (group.hasAttribute("split-view-group")) {
           throw new McpToolError(
             "split_boundary",
-            "Select the entire Split View to move it"
+            "Select the entire Split View to move it",
           );
         }
       }
@@ -833,7 +833,7 @@ export class ZenMcpWorkspaceTools {
     // Explicit child folders must not pull their parent along merely because
     // they contain its last tabs. Conversely, a selected ancestor already owns
     // its selected descendants, including empty folders with no member tabs.
-    return units.filter(item => {
+    return units.filter((item) => {
       for (let parent = item.group; parent; parent = parent.group) {
         if (units.includes(parent)) {
           return false;
@@ -859,27 +859,27 @@ export class ZenMcpWorkspaceTools {
     requireValue(
       !(args.beforeId && args.afterId),
       "invalid_placement",
-      "Use beforeId or afterId, not both"
+      "Use beforeId or afterId, not both",
     );
     const anchorId = args.beforeId ?? args.afterId;
     const anchor = anchorId
-      ? (this.browser.allGroups(win).find(group => group.id === anchorId) ??
+      ? (this.browser.allGroups(win).find((group) => group.id === anchorId) ??
         this.browser.tab(anchorId, win))
       : null;
-    const members = units.flatMap(item => this.itemTabs(item));
+    const members = units.flatMap((item) => this.itemTabs(item));
     if (win !== source) {
       const destinationGroups = new Set(
-        this.browser.allGroups(win).map(group => group.id)
+        this.browser.allGroups(win).map((group) => group.id),
       );
-      for (const unit of units.filter(item => item.tabs)) {
+      for (const unit of units.filter((item) => item.tabs)) {
         const tree = [
           unit,
-          ...(unit.allItemsRecursive ?? []).filter(item => item.tabs),
+          ...(unit.allItemsRecursive ?? []).filter((item) => item.tabs),
         ];
         requireValue(
-          tree.every(group => !destinationGroups.has(group.id)),
+          tree.every((group) => !destinationGroups.has(group.id)),
           "group_collision",
-          "Destination already contains a group from this tree; choose distinct groups or move within the synced window"
+          "Destination already contains a group from this tree; choose distinct groups or move within the synced window",
         );
       }
     }
@@ -894,12 +894,12 @@ export class ZenMcpWorkspaceTools {
         !effectiveSpace ||
           folder.getAttribute("zen-workspace-id") === effectiveSpace,
         "folder_space",
-        "Destination folder and Space must match"
+        "Destination folder and Space must match",
       );
       requireValue(
-        !members.some(tab => tab.hasAttribute("zen-essential")),
+        !members.some((tab) => tab.hasAttribute("zen-essential")),
         "essential_scope",
-        "Essentials cannot be placed in folders"
+        "Essentials cannot be placed in folders",
       );
       for (const unit of units) {
         let parent = folder;
@@ -907,57 +907,59 @@ export class ZenMcpWorkspaceTools {
           requireValue(
             parent !== unit,
             "folder_cycle",
-            "A folder cannot be placed inside itself or a descendant"
+            "A folder cannot be placed inside itself or a descendant",
           );
           parent = parent.group;
         }
         if (unit.isZenFolder) {
           const descendants = [
             unit,
-            ...(unit.allItemsRecursive ?? []).filter(item => item.isZenFolder),
+            ...(unit.allItemsRecursive ?? []).filter(
+              (item) => item.isZenFolder,
+            ),
           ];
           const depth = Math.max(
-            ...descendants.map(item => (item.level ?? 0) - (unit.level ?? 0))
+            ...descendants.map((item) => (item.level ?? 0) - (unit.level ?? 0)),
           );
           requireValue(
             (folder.level ?? 0) + 1 + depth <
               Services.prefs.getIntPref("zen.folders.max-subfolders", 5),
             "folder_depth",
-            "Destination would exceed Zen's folder nesting depth"
+            "Destination would exceed Zen's folder nesting depth",
           );
         }
       }
     }
     requireValue(
       !effectiveSpace ||
-        members.every(tab => !tab.hasAttribute("zen-essential")),
+        members.every((tab) => !tab.hasAttribute("zen-essential")),
       "essential_scope",
-      "Essentials cannot be moved into a Space"
+      "Essentials cannot be moved into a Space",
     );
     if (anchor) {
       requireValue(
         !units.includes(anchor) &&
-          !this.itemTabs(anchor).some(tab => members.includes(tab)),
+          !this.itemTabs(anchor).some((tab) => members.includes(tab)),
         "invalid_anchor",
-        "Anchor cannot be part of the moved selection"
+        "Anchor cannot be part of the moved selection",
       );
       if (folder) {
         requireValue(
           anchor.group === folder,
           "anchor_boundary",
-          "Anchor must be a direct child of the destination folder"
+          "Anchor must be a direct child of the destination folder",
         );
       }
       requireValue(
-        units.every(item => !!item.pinned === !!anchor.pinned || !!folder),
+        units.every((item) => !!item.pinned === !!anchor.pinned || !!folder),
         "pin_boundary",
-        "An anchor cannot cross pinned and normal sections"
+        "An anchor cannot cross pinned and normal sections",
       );
       if (args.folderId === null) {
         requireValue(
           !anchor.group,
           "anchor_boundary",
-          "Root placement needs a root anchor"
+          "Root placement needs a root anchor",
         );
       }
     }
@@ -977,15 +979,15 @@ export class ZenMcpWorkspaceTools {
       "filter",
       "filterLambda",
       "groupIds",
-    ].some(key => args[key] !== undefined);
+    ].some((key) => args[key] !== undefined);
     if (!explicit) {
       return () => true;
     }
     const selected = new Set(tabs);
     const groups = new Set(
-      (args.groupIds ?? []).map(id => this.group(win, id))
+      (args.groupIds ?? []).map((id) => this.group(win, id)),
     );
-    return item => {
+    return (item) => {
       for (let ancestor = item; ancestor; ancestor = ancestor.group) {
         if (groups.has(ancestor)) {
           return true;
@@ -996,13 +998,13 @@ export class ZenMcpWorkspaceTools {
       }
       const members = this.groupTabs(item);
       const complete =
-        !!members.length && members.every(tab => selected.has(tab));
+        !!members.length && members.every((tab) => selected.has(tab));
       requireValue(
         !item.hasAttribute("split-view-group") ||
           complete ||
-          !members.some(tab => selected.has(tab)),
+          !members.some((tab) => selected.has(tab)),
         "split_boundary",
-        "Select the entire Split View to sort it as one unit"
+        "Select the entire Split View to sort it as one unit",
       );
       return complete;
     };
@@ -1011,7 +1013,7 @@ export class ZenMcpWorkspaceTools {
   async sortGroups(args, tabs, signal) {
     const win = this.browser.window(args.windowId);
     const buckets = new Map();
-    const add = items => {
+    const add = (items) => {
       for (const item of items) {
         if (item.hasAttribute("zen-empty-tab")) {
           continue;
@@ -1029,11 +1031,11 @@ export class ZenMcpWorkspaceTools {
       requireValue(
         args.folderId,
         "missing_folder",
-        "folder/subtree sorting needs folderId"
+        "folder/subtree sorting needs folderId",
       );
       const root = this.browser.group(args.folderId, win, "folder");
       const selected = this.sortSelection(args, tabs, win);
-      const visit = folder => {
+      const visit = (folder) => {
         add(folder.allItems.filter(selected));
         if (args.scope === "subtree") {
           for (const item of folder.allItems) {
@@ -1047,19 +1049,19 @@ export class ZenMcpWorkspaceTools {
     } else {
       const selected = new Set(tabs);
       add(
-        tabs.map(tab => {
+        tabs.map((tab) => {
           if (tab.group?.hasAttribute("split-view-group")) {
             requireValue(
-              this.groupTabs(tab.group).every(member => selected.has(member)),
+              this.groupTabs(tab.group).every((member) => selected.has(member)),
               "split_boundary",
-              "Select the entire Split View to sort it as one unit"
+              "Select the entire Split View to sort it as one unit",
             );
             return tab.group;
           }
           return tab;
-        })
+        }),
       );
-      add((args.groupIds ?? []).map(id => this.group(win, id)));
+      add((args.groupIds ?? []).map((id) => this.group(win, id)));
     }
     const result = [];
     const all = [...buckets.values()].flat();
@@ -1068,31 +1070,33 @@ export class ZenMcpWorkspaceTools {
         buckets.size === 1 &&
           args.order.length === all.length &&
           new Set(args.order).size === all.length &&
-          args.order.every(id => all.some(item => this.itemId(item) === id)),
+          args.order.every((id) =>
+            all.some((item) => this.itemId(item) === id),
+          ),
         "invalid_order",
-        "order must be an exact permutation of one native sibling selection"
+        "order must be an exact permutation of one native sibling selection",
       );
       result.push(
-        args.order.map(id => all.find(item => this.itemId(item) === id))
+        args.order.map((id) => all.find((item) => this.itemId(item) === id)),
       );
       return result;
     }
     for (const items of buckets.values()) {
-      const descriptors = items.map(item =>
-        item.tabs ? this.groupDescriptor(item) : this.descriptor(item)
+      const descriptors = items.map((item) =>
+        item.tabs ? this.groupDescriptor(item) : this.descriptor(item),
       );
       const evaluated = args.sortKeyLambda
         ? await this.evaluate(
             descriptors,
             { sortKeyLambda: args.sortKeyLambda },
-            signal
+            signal,
           )
         : null;
       const sorted = sortTabs(descriptors, args.sort, evaluated?.keys);
       result.push(
-        sorted.map(value =>
-          items.find(item => this.itemId(item) === value.tabId)
-        )
+        sorted.map((value) =>
+          items.find((item) => this.itemId(item) === value.tabId),
+        ),
       );
     }
     return result;
@@ -1102,7 +1106,7 @@ export class ZenMcpWorkspaceTools {
     requireValue(
       actions.includes(args.action),
       "invalid_action",
-      "Unknown batch action"
+      "Unknown batch action",
     );
     const win = this.browser.window(args.windowId);
     const originalSignature = this.signature([win]);
@@ -1117,19 +1121,19 @@ export class ZenMcpWorkspaceTools {
       requireValue(
         Array.isArray(args.urls) && args.urls.length && args.urls.length <= 500,
         "invalid_urls",
-        "Open needs between one and 500 URLs"
+        "Open needs between one and 500 URLs",
       );
       const destination = this.validatePlacement(args, [], win);
       windows.add(destination.win);
       const spaceId =
         destination.spaceId ?? destination.win.gZenWorkspaces.activeWorkspace;
       this.browser.validateSpace(destination.win, spaceId);
-      open = args.urls.map(entry => {
+      open = args.urls.map((entry) => {
         const value = typeof entry === "string" ? { url: entry } : entry;
         requireValue(
           value && typeof value.url === "string",
           "invalid_url",
-          "Each open item needs url"
+          "Each open item needs url",
         );
         Services.io.newURI(value.url);
         const containerId =
@@ -1145,26 +1149,28 @@ export class ZenMcpWorkspaceTools {
       requireValue(
         !!args.operationId !== !!args.closedIds,
         "invalid_recovery",
-        "Reopen needs operationId or closedIds, not both"
+        "Reopen needs operationId or closedIds, not both",
       );
       if (args.operationId) {
         recovery = this.get(
           this.operations,
           args.operationId,
           client,
-          "operation"
+          "operation",
         );
         requireValue(
           recovery.action === "close" && !recovery.undone,
           "invalid_recovery",
-          "Reopen requires a retained, unrecovered close operation"
+          "Reopen requires a retained, unrecovered close operation",
         );
         requireValue(
           recovery.windowIds.includes(args.windowId),
           "wrong_window",
-          "Close operation belongs to another window"
+          "Close operation belongs to another window",
         );
-        recovery.windowIds.forEach(id => windows.add(this.browser.window(id)));
+        recovery.windowIds.forEach((id) =>
+          windows.add(this.browser.window(id)),
+        );
       } else {
         requireValue(
           Array.isArray(args.closedIds) &&
@@ -1172,16 +1178,16 @@ export class ZenMcpWorkspaceTools {
             new Set(args.closedIds).size === args.closedIds.length &&
             args.closedIds.every(Number.isInteger),
           "invalid_closed_ids",
-          "closedIds must contain at most 500 unique integer IDs"
+          "closedIds must contain at most 500 unique integer IDs",
         );
         const available = this.browser.closedTabs(win);
-        const selected = args.closedIds.map(id =>
-          available.find(item => item.closedId === id)
+        const selected = args.closedIds.map((id) =>
+          available.find((item) => item.closedId === id),
         );
         requireValue(
           selected.every(Boolean),
           "unknown_closed_tab",
-          "A requested closed tab is no longer retained in this window"
+          "A requested closed tab is no longer retained in this window",
         );
         closedSignature = JSON.stringify(selected);
       }
@@ -1190,7 +1196,7 @@ export class ZenMcpWorkspaceTools {
       requireValue(
         Array.isArray(layouts) && layouts.length && layouts.length <= 100,
         "invalid_placements",
-        "placements must contain 1..100 destinations"
+        "placements must contain 1..100 destinations",
       );
       const seen = new Set();
       for (const entry of layouts) {
@@ -1200,24 +1206,24 @@ export class ZenMcpWorkspaceTools {
             ? { windowId: args.windowId, tabIds: entry.tabIds ?? [] }
             : args,
           client,
-          signal
+          signal,
         );
-        const groups = (entry.groupIds ?? []).map(id => this.group(win, id));
+        const groups = (entry.groupIds ?? []).map((id) => this.group(win, id));
         const units = this.units(selected, groups);
         const target = this.validatePlacement(entry, units, win);
         windows.add(target.win);
-        for (const tab of units.flatMap(unit => this.itemTabs(unit))) {
+        for (const tab of units.flatMap((unit) => this.itemTabs(unit))) {
           requireValue(
             !seen.has(tab),
             "duplicate_placement",
-            "Each tab may occur in only one destination"
+            "Each tab may occur in only one destination",
           );
           seen.add(tab);
           tabs.push(tab);
         }
         moves.push({
           args: jsonClone(entry),
-          units: units.map(item => ({
+          units: units.map((item) => ({
             id: this.itemId(item),
             group: !!item.tabs,
           })),
@@ -1228,25 +1234,27 @@ export class ZenMcpWorkspaceTools {
       tabs = await this.resolveTargets(
         groupsOnly ? { windowId: args.windowId, tabIds: [] } : args,
         client,
-        signal
+        signal,
       );
       if (args.action === "sort") {
         const groups = await this.sortGroups(args, tabs, signal);
-        orders = groups.map(items =>
-          items.map(item => ({ id: this.itemId(item), group: !!item.tabs }))
+        orders = groups.map((items) =>
+          items.map((item) => ({ id: this.itemId(item), group: !!item.tabs })),
         );
-        tabs = [...new Set(groups.flat().flatMap(item => this.itemTabs(item)))];
+        tabs = [
+          ...new Set(groups.flat().flatMap((item) => this.itemTabs(item))),
+        ];
       }
       if (args.action === "pin") {
         requireValue(
           ["normal", "pinned", "essential"].includes(args.mode),
           "invalid_mode",
-          "Pin mode is required"
+          "Pin mode is required",
         );
         requireValue(
-          tabs.every(tab => !tab.group?.hasAttribute("split-view-group")),
+          tabs.every((tab) => !tab.group?.hasAttribute("split-view-group")),
           "split_boundary",
-          "Change the whole Split View through its native API"
+          "Change the whole Split View through its native API",
         );
       }
     }
@@ -1254,10 +1262,10 @@ export class ZenMcpWorkspaceTools {
     requireValue(
       this.signature([win]) === originalSignature,
       "plan_conflict",
-      "Sidebar changed while preparing this preview"
+      "Sidebar changed while preparing this preview",
     );
     const windowList = [...windows];
-    const descriptors = tabs.map(tab => this.descriptor(tab));
+    const descriptors = tabs.map((tab) => this.descriptor(tab));
     const signature = this.signature(windowList);
     const version = this.id();
     const preview = {
@@ -1268,9 +1276,9 @@ export class ZenMcpWorkspaceTools {
         ? {
             recoverOperationId: args.operationId,
             recoverable: recovery.outcomes.filter(
-              item =>
+              (item) =>
                 item.status === "closed" &&
-                !recovery.restoredIds.includes(item.tabId)
+                !recovery.restoredIds.includes(item.tabId),
             ).length,
           }
         : {}),
@@ -1283,18 +1291,18 @@ export class ZenMcpWorkspaceTools {
       client,
       {
         args: jsonClone(args),
-        ids: descriptors.map(item => item.tabId),
+        ids: descriptors.map((item) => item.tabId),
         selectionSignature: revision(descriptors, { selection: true }),
         moves,
         orders,
         open,
-        windowIds: windowList.map(value => this.service.windowId(value)),
+        windowIds: windowList.map((value) => this.service.windowId(value)),
         signature,
         closedSignature,
         revision: version,
         preview,
       },
-      SELECTION_TTL
+      SELECTION_TTL,
     );
     return {
       planId,
@@ -1312,13 +1320,13 @@ export class ZenMcpWorkspaceTools {
   }
 
   captureLayout(windows) {
-    return windows.map(win => ({
+    return windows.map((win) => ({
       windowId: this.service.windowId(win),
-      groups: this.browser.allGroups(win).map(group => ({
+      groups: this.browser.allGroups(win).map((group) => ({
         ...this.browser.groupState(win, group),
         isLiveFolder: !!group.isLiveFolder,
       })),
-      items: this.tabs(win).map(tab => ({
+      items: this.tabs(win).map((tab) => ({
         ...this.descriptor(tab),
         pinnedInitialState: jsonClone(tab._zenPinnedInitialState ?? null),
       })),
@@ -1330,17 +1338,17 @@ export class ZenMcpWorkspaceTools {
     const tabs = new Set(this.tabs(win));
     const groups = new Set(this.browser.allGroups(win));
     const parents = new Set(
-      [...tabs, ...groups].map(item => item.parentElement).filter(Boolean)
+      [...tabs, ...groups].map((item) => item.parentElement).filter(Boolean),
     );
-    return [...parents].map(parent =>
+    return [...parents].map((parent) =>
       Array.from(parent.children)
-        .filter(item => tabs.has(item) || groups.has(item))
-        .map(item => ({ id: this.itemId(item), group: groups.has(item) }))
+        .filter((item) => tabs.has(item) || groups.has(item))
+        .map((item) => ({ id: this.itemId(item), group: groups.has(item) })),
     );
   }
 
   focus(windows) {
-    return windows.map(win => ({
+    return windows.map((win) => ({
       win,
       tab: win.gBrowser.selectedTab,
       spaceId: win.gZenWorkspaces.activeWorkspace,
@@ -1390,7 +1398,7 @@ export class ZenMcpWorkspaceTools {
       requireValue(
         bytes <= MAX_SESSION_BYTES,
         "recovery_limit",
-        "Batch session recovery would exceed 32 MiB; use smaller close batches"
+        "Batch session recovery would exceed 32 MiB; use smaller close batches",
       );
       states.set(this.service.tabId(tab), state);
     }
@@ -1400,7 +1408,7 @@ export class ZenMcpWorkspaceTools {
   async apply(args, client, signal) {
     const retained = [...this.operations.entries()].find(
       ([, operation]) =>
-        operation.planId === args.planId && operation.clientId === client.id
+        operation.planId === args.planId && operation.clientId === client.id,
     );
     if (retained) {
       return this.receipt(retained[1], retained[0]);
@@ -1409,43 +1417,43 @@ export class ZenMcpWorkspaceTools {
     if (plan.operationId) {
       return this.receipt(
         this.get(this.operations, plan.operationId, client, "operation"),
-        plan.operationId
+        plan.operationId,
       );
     }
     requireValue(
       !plan.running,
       "operation_running",
-      "This plan is already being applied"
+      "This plan is already being applied",
     );
-    const windows = plan.windowIds.map(id => this.browser.window(id));
+    const windows = plan.windowIds.map((id) => this.browser.window(id));
     if (plan.args.closedIds) {
       const available = this.browser.closedTabs(
-        this.browser.window(plan.args.windowId)
+        this.browser.window(plan.args.windowId),
       );
       requireValue(
         JSON.stringify(
-          plan.args.closedIds.map(id =>
-            available.find(item => item.closedId === id)
-          )
+          plan.args.closedIds.map((id) =>
+            available.find((item) => item.closedId === id),
+          ),
         ) === plan.closedSignature,
         "plan_conflict",
-        "Native closed-tab records changed after preview"
+        "Native closed-tab records changed after preview",
       );
     }
     requireValue(
       this.signature(windows) === plan.signature,
       "plan_conflict",
-      "Sidebar changed after preview; create a fresh plan"
+      "Sidebar changed after preview; create a fresh plan",
     );
-    const tabs = plan.ids.map(id => this.browser.tab(id));
+    const tabs = plan.ids.map((id) => this.browser.tab(id));
     requireValue(
       !plan.selectionSignature ||
         revision(
-          tabs.map(tab => this.descriptor(tab)),
-          { selection: true }
+          tabs.map((tab) => this.descriptor(tab)),
+          { selection: true },
         ) === plan.selectionSignature,
       "plan_conflict",
-      "Selected tab state changed after preview"
+      "Selected tab state changed after preview",
     );
     const sessions =
       plan.args.action === "close"
@@ -1456,11 +1464,11 @@ export class ZenMcpWorkspaceTools {
       this.signature(windows) === plan.signature &&
         (!plan.selectionSignature ||
           revision(
-            tabs.map(tab => this.descriptor(tab)),
-            { selection: true }
+            tabs.map((tab) => this.descriptor(tab)),
+            { selection: true },
           ) === plan.selectionSignature),
       "plan_conflict",
-      "Tabs changed while preparing the operation"
+      "Tabs changed while preparing the operation",
     );
     abort(signal);
     const operation = {
@@ -1480,11 +1488,11 @@ export class ZenMcpWorkspaceTools {
       affectedGroups: [
         ...new Set(
           [
-            ...(plan.moves ?? []).flatMap(move => move.units),
+            ...(plan.moves ?? []).flatMap((move) => move.units),
             ...(plan.orders ?? []).flat(),
           ]
-            .filter(ref => ref.group)
-            .map(ref => ref.id)
+            .filter((ref) => ref.group)
+            .map((ref) => ref.id),
         ),
       ],
       sourceOperationId: plan.args.operationId,
@@ -1493,7 +1501,7 @@ export class ZenMcpWorkspaceTools {
       this.operations,
       client,
       operation,
-      OPERATION_TTL
+      OPERATION_TTL,
     );
     const stored = this.operations.get(operationId);
     plan.operationId = operationId;
@@ -1503,9 +1511,9 @@ export class ZenMcpWorkspaceTools {
       await this.perform(plan, stored, client, signal);
       if (plan.args.select && stored.outcomes.length) {
         const last = stored.outcomes.findLast(
-          item =>
+          (item) =>
             item.tabId &&
-            ["moved", "opened", "reused", "restored"].includes(item.status)
+            ["moved", "opened", "reused", "restored"].includes(item.status),
         );
         if (last) {
           await this.browser.selectTab(this.browser.tab(last.tabId));
@@ -1524,18 +1532,18 @@ export class ZenMcpWorkspaceTools {
       stored.running = false;
       plan.running = false;
       stored.afterSignature = this.signature(
-        windows.filter(win => !win.closed)
+        windows.filter((win) => !win.closed),
       );
       stored.windowIds = windows
-        .filter(win => !win.closed)
-        .map(win => this.service.windowId(win));
+        .filter((win) => !win.closed)
+        .map((win) => this.service.windowId(win));
       stored.undoable =
         !!stored.createdIds.length ||
         stored.idMap.size > 0 ||
         !!stored.createdGroups.length ||
         stored.outcomes.some(
-          item =>
-            !["blocked", "failed", "skipped", "reused"].includes(item.status)
+          (item) =>
+            !["blocked", "failed", "skipped", "reused"].includes(item.status),
         );
       for (const win of windows) {
         if (!win.closed) {
@@ -1584,9 +1592,9 @@ export class ZenMcpWorkspaceTools {
 
   hasPendingClose(operation) {
     return operation.outcomes.some(
-      item =>
+      (item) =>
         ["pending", "blocked"].includes(item.status) &&
-        operation.pendingTabs?.has(item.tabId)
+        operation.pendingTabs?.has(item.tabId),
     );
   }
 
@@ -1606,7 +1614,7 @@ export class ZenMcpWorkspaceTools {
         new Promise((resolve, reject) => {
           timer = setTimeout(
             () => resolve({ permitUnload: false, pending: true }),
-            1500
+            1500,
           );
           cancel = () =>
             reject(new McpToolError("cancelled", "Close check cancelled"));
@@ -1629,13 +1637,13 @@ export class ZenMcpWorkspaceTools {
     if (plan.args.action === "move") {
       for (const move of plan.moves) {
         abort(signal);
-        const units = move.units.map(ref => this.resolveItem(ref, win));
+        const units = move.units.map((ref) => this.resolveItem(ref, win));
         const target = this.validatePlacement(move.args, units, win);
         let anchor = target.anchor;
         for (const unit of units) {
           abort(signal);
-          const oldIds = this.itemTabs(unit).map(tab =>
-            this.service.tabId(tab)
+          const oldIds = this.itemTabs(unit).map((tab) =>
+            this.service.tabId(tab),
           );
           try {
             const moved = await this.moveUnit(unit, target, operation, signal);
@@ -1653,7 +1661,7 @@ export class ZenMcpWorkspaceTools {
                 originalTabId: oldIds[index],
                 tabId: this.service.tabId(tab),
                 status: "moved",
-              })
+              }),
             );
             if (!movedTabs.length) {
               operation.outcomes.push({
@@ -1675,13 +1683,13 @@ export class ZenMcpWorkspaceTools {
     if (plan.args.action === "sort") {
       for (const order of plan.orders) {
         abort(signal);
-        const items = order.map(ref => this.resolveItem(ref, win));
+        const items = order.map((ref) => this.resolveItem(ref, win));
         this.reorder(items);
-        items.forEach(item =>
+        items.forEach((item) =>
           operation.outcomes.push({
             itemId: this.itemId(item),
             status: "sorted",
-          })
+          }),
         );
       }
       return;
@@ -1699,7 +1707,7 @@ export class ZenMcpWorkspaceTools {
             requireValue(
               tab && this.service.listTabs(win).includes(tab),
               "restore_failed",
-              "Native SessionStore did not restore the closed tab"
+              "Native SessionStore did not restore the closed tab",
             );
             const tabId = this.service.tabId(tab);
             operation.createdIds.push(tabId);
@@ -1718,14 +1726,14 @@ export class ZenMcpWorkspaceTools {
         this.operations,
         plan.args.operationId,
         client,
-        "operation"
+        "operation",
       );
       await this.restoreClosed(source, operation, signal);
       source.undone =
         !this.hasPendingClose(source) &&
         source.outcomes
-          .filter(item => item.status === "closed")
-          .every(item => source.restoredIds.includes(item.tabId));
+          .filter((item) => item.status === "closed")
+          .every((item) => source.restoredIds.includes(item.tabId));
       return;
     }
     for (const id of plan.ids) {
@@ -1764,7 +1772,7 @@ export class ZenMcpWorkspaceTools {
               () => !this.service.listTabs(tabWin).includes(tab),
               signal,
               "Tab still exists; a beforeunload dialog may be blocking it",
-              1500
+              1500,
             );
           } catch (error) {
             operation.pendingTabs ??= new Map();
@@ -1782,7 +1790,9 @@ export class ZenMcpWorkspaceTools {
             operation.outcomes.push({ tabId: id, status: "skipped" });
             continue;
           }
-          const discarded = await tabWin.gBrowser.discardBrowser(tab, true);
+          const discarded = await tabWin.gBrowser.discardBrowser(tab, {
+            forceDiscard: true,
+          });
           operation.outcomes.push({
             tabId: id,
             status: discarded ? "discarded" : "blocked",
@@ -1819,14 +1829,14 @@ export class ZenMcpWorkspaceTools {
     const siblings = container ? Array.from(container.children) : current;
     const selected = new Set(items);
     let next = 0;
-    const desired = siblings.map(item =>
-      selected.has(item) ? items[next++] : item
+    const desired = siblings.map((item) =>
+      selected.has(item) ? items[next++] : item,
     );
     const relevant = desired.filter(
-      item =>
+      (item) =>
         item &&
         !item.hasAttribute("zen-empty-tab") &&
-        (selected.has(item) || item.localName === "tab" || item.tabs)
+        (selected.has(item) || item.localName === "tab" || item.tabs),
     );
     for (let i = relevant.length - 2; i >= 0; i--) {
       if (relevant[i].nextElementSibling !== relevant[i + 1]) {
@@ -1839,7 +1849,7 @@ export class ZenMcpWorkspaceTools {
     requireValue(
       !this.groupTabs(folder).length,
       "folder_not_empty",
-      "Only an empty folder shell may be removed after adoption"
+      "Only an empty folder shell may be removed after adoption",
     );
     await folder.delete();
     // delete() resolves before the native close animation removes the node.
@@ -1848,14 +1858,14 @@ export class ZenMcpWorkspaceTools {
       () => !folder.isConnected,
       signal,
       "The empty folder is still closing; inspect its operation receipt",
-      5000
+      5000,
     );
   }
 
   async moveUnit(unit, target, operation, signal) {
     const source = owner(unit) ?? owner(this.itemTabs(unit)[0]);
     const oldTabs = this.itemTabs(unit);
-    const originalPins = oldTabs.map(tab => ({
+    const originalPins = oldTabs.map((tab) => ({
       mode: pinMode(tab.pinned, tab.hasAttribute("zen-essential")),
       state: jsonClone(tab._zenPinnedInitialState ?? null),
     }));
@@ -1879,13 +1889,13 @@ export class ZenMcpWorkspaceTools {
           target.win.gZenFolders.setFolderUserIcon(moved, unit.iconURL);
         }
         for (const child of Array.from(unit.allItems).filter(
-          item => !item.hasAttribute("zen-empty-tab")
+          (item) => !item.hasAttribute("zen-empty-tab"),
         )) {
           await this.moveUnit(
             child,
             { ...target, folder: moved, anchor: null },
             operation,
-            signal
+            signal,
           );
         }
         await this.removeEmptyFolder(unit, signal);
@@ -1914,13 +1924,13 @@ export class ZenMcpWorkspaceTools {
           () => !unit.isConnected,
           signal,
           "The adopted group is still closing; inspect its operation receipt",
-          5000
+          5000,
         );
       }
       requireValue(
         moved,
         "adoption_failed",
-        "Native browser could not adopt the selected item"
+        "Native browser could not adopt the selected item",
       );
       const newTabs = this.itemTabs(moved);
       oldTabs.forEach((tab, index) => {
@@ -1929,7 +1939,7 @@ export class ZenMcpWorkspaceTools {
         }
         operation.idMap.set(
           this.service.tabId(tab),
-          this.service.tabId(newTabs[index])
+          this.service.tabId(newTabs[index]),
         );
         // adoptTab determines pinning from insertion index. Preserve the source
         // semantics and canonical pin URL even when destination has normal tabs.
@@ -1953,7 +1963,7 @@ export class ZenMcpWorkspaceTools {
             tab.setAttribute("zen-workspace-id", target.spaceId);
           }
           const root = target.win.gZenWorkspaces.workspaceElement(
-            target.spaceId
+            target.spaceId,
           );
           (moved.pinned
             ? root.pinnedTabsContainer
@@ -1987,7 +1997,7 @@ export class ZenMcpWorkspaceTools {
           moved.addTabs(members);
         }
         target.win.gBrowser.zenHandleTabMove(moved, () =>
-          target.folder.groupContainer.appendChild(moved)
+          target.folder.groupContainer.appendChild(moved),
         );
       } else {
         target.win.gBrowser.pinTab(moved);
@@ -1995,10 +2005,10 @@ export class ZenMcpWorkspaceTools {
       }
     } else if (moved.isZenFolder && (target.spaceId || source !== target.win)) {
       const root = target.win.gZenWorkspaces.workspaceElement(
-        target.spaceId ?? moved.getAttribute("zen-workspace-id")
+        target.spaceId ?? moved.getAttribute("zen-workspace-id"),
       ).pinnedTabsContainer;
       target.win.gBrowser.zenHandleTabMove(moved, () =>
-        root.insertBefore(moved, root.lastChild)
+        root.insertBefore(moved, root.lastChild),
       );
     } else if (target.root && moved.group) {
       target.win.gBrowser.ungroupTab(moved);
@@ -2006,19 +2016,19 @@ export class ZenMcpWorkspaceTools {
     const members = this.itemTabs(moved);
     requireValue(
       members.every(
-        tab =>
+        (tab) =>
           owner(tab) === target.win &&
           (!target.spaceId ||
-            tab.getAttribute("zen-workspace-id") === target.spaceId)
+            tab.getAttribute("zen-workspace-id") === target.spaceId),
       ),
       "placement_failed",
-      "Native placement did not reach the requested window and Space"
+      "Native placement did not reach the requested window and Space",
     );
     if (target.folder) {
       requireValue(
         moved.group === target.folder,
         "placement_failed",
-        "Native placement did not reach the requested folder"
+        "Native placement did not reach the requested folder",
       );
     }
     return moved;
@@ -2033,7 +2043,7 @@ export class ZenMcpWorkspaceTools {
       try {
         let tab =
           plan.args.reuse === "url" &&
-          this.tabs(target.win).find(value => {
+          this.tabs(target.win).find((value) => {
             const state = this.descriptor(value);
             return (
               state.url === entry.url &&
@@ -2094,7 +2104,7 @@ export class ZenMcpWorkspaceTools {
     requireValue(
       typeof title === "string" && title.length <= 1000,
       "invalid_title",
-      "Title must be a string of at most 1000 characters"
+      "Title must be a string of at most 1000 characters",
     );
     const text = title.replace(/\s+/g, " ").trim();
     if (text) {
@@ -2145,7 +2155,7 @@ export class ZenMcpWorkspaceTools {
     requireValue(
       tab.pinned,
       "not_pinned",
-      "Pin action requires pinned tabs or Essentials"
+      "Pin action requires pinned tabs or Essentials",
     );
     switch (args.pinAction) {
       case "reset": {
@@ -2153,13 +2163,13 @@ export class ZenMcpWorkspaceTools {
         requireValue(
           expected,
           "missing_saved_url",
-          "Pin has no canonical saved URL"
+          "Pin has no canonical saved URL",
         );
         win.gZenPinnedTabManager.resetPinnedTab(tab);
         await this.browser.waitFor(
           () => this.descriptor(tab).url === expected,
           signal,
-          "Pin reset has not reached its saved URL; inspect navigation before retrying"
+          "Pin reset has not reached its saved URL; inspect navigation before retrying",
         );
         break;
       }
@@ -2179,9 +2189,10 @@ export class ZenMcpWorkspaceTools {
         break;
       case "unload":
         requireValue(
-          !tab.linkedPanel || (await win.gBrowser.discardBrowser(tab, true)),
+          !tab.linkedPanel ||
+            (await win.gBrowser.discardBrowser(tab, { forceDiscard: true })),
           "discard_rejected",
-          "Native browser kept this active or media tab loaded"
+          "Native browser kept this active or media tab loaded",
         );
         break;
       default:
@@ -2194,26 +2205,26 @@ export class ZenMcpWorkspaceTools {
     if (args.action === "list") {
       return {
         ...paginate(
-          tabs.filter(tab => tab.pinned).map(tab => this.descriptor(tab)),
-          args
+          tabs.filter((tab) => tab.pinned).map((tab) => this.descriptor(tab)),
+          args,
         ),
       };
     }
     requireValue(
-      tabs.every(tab => tab.pinned),
+      tabs.every((tab) => tab.pinned),
       "not_pinned",
-      "All selected tabs must be pinned; use filter.pinned:true"
+      "All selected tabs must be pinned; use filter.pinned:true",
     );
     requireValue(
       ["reset", "replace", "setUrl", "rename", "unload"].includes(args.action),
       "invalid_action",
-      "Unknown pin action"
+      "Unknown pin action",
     );
     if (args.action === "setUrl") {
       requireValue(
         typeof args.url === "string",
         "invalid_url",
-        "setUrl requires url"
+        "setUrl requires url",
       );
       Services.io.newURI(args.url);
     }
@@ -2221,7 +2232,7 @@ export class ZenMcpWorkspaceTools {
       requireValue(
         typeof args.title === "string",
         "invalid_title",
-        "rename requires title"
+        "rename requires title",
       );
     }
     const win = this.browser.window(args.windowId);
@@ -2230,11 +2241,11 @@ export class ZenMcpWorkspaceTools {
       client,
       {
         args: { ...args, action: "pins", pinAction: args.action },
-        ids: tabs.map(tab => this.service.tabId(tab)),
+        ids: tabs.map((tab) => this.service.tabId(tab)),
         windowIds: [args.windowId],
         signature: this.signature([win]),
       },
-      SELECTION_TTL
+      SELECTION_TTL,
     );
     return this.apply({ planId }, client, signal);
   }
@@ -2242,17 +2253,17 @@ export class ZenMcpWorkspaceTools {
   async restoreClosed(source, operation, signal) {
     this.reconcileClose(source);
     const closedTabIds = source.outcomes
-      .filter(item => item.status === "closed")
-      .map(item => item.tabId);
+      .filter((item) => item.status === "closed")
+      .map((item) => item.tabId);
     for (const id of closedTabIds) {
       abort(signal);
       if (source.restoredIds.includes(id)) {
         continue;
       }
-      const layout = source.before.find(value =>
-        value.items.some(item => item.tabId === id)
+      const layout = source.before.find((value) =>
+        value.items.some((item) => item.tabId === id),
       );
-      const original = layout.items.find(item => item.tabId === id);
+      const original = layout.items.find((item) => item.tabId === id);
       const win = this.browser.window(layout.windowId);
       this.browser.validateSpace(win, original.spaceId);
       this.browser.validateContainer(original.containerId);
@@ -2292,7 +2303,7 @@ export class ZenMcpWorkspaceTools {
       operation.idMap,
       new Set(operation.idMap.keys()),
       signal,
-      { preserveOthers: true }
+      { preserveOthers: true },
     );
   }
 
@@ -2340,24 +2351,24 @@ export class ZenMcpWorkspaceTools {
     idMap,
     only,
     signal,
-    { preserveOthers = false, groupIds = [] } = {}
+    { preserveOthers = false, groupIds = [] } = {},
   ) {
     for (const layout of layouts) {
       const win = this.browser.window(layout.windowId);
       const selected = layout.items.filter(
-        item => !only || only.has(item.tabId)
+        (item) => !only || only.has(item.tabId),
       );
       const groups = new Map(
-        this.browser.allGroups(win).map(group => [group.id, group])
+        this.browser.allGroups(win).map((group) => [group.id, group]),
       );
       const needed = groupsNeededForRestore(layout, selected, groupIds);
-      const ensure = definition => {
+      const ensure = (definition) => {
         const parent =
           definition.parentGroupId &&
           ensure(
             layout.groups.find(
-              group => group.groupId === definition.parentGroupId
-            )
+              (group) => group.groupId === definition.parentGroupId,
+            ),
           );
         let group = groups.get(definition.groupId);
         if (group) {
@@ -2366,7 +2377,7 @@ export class ZenMcpWorkspaceTools {
               group.getAttribute("zen-workspace-id") === definition.spaceId &&
                 (group.group?.id ?? null) === definition.parentGroupId,
               "recovery_conflict",
-              "An original folder changed placement after closing; recovery will not relocate it"
+              "An original folder changed placement after closing; recovery will not relocate it",
             );
           } else if (
             group.getAttribute("zen-workspace-id") !== definition.spaceId ||
@@ -2387,19 +2398,19 @@ export class ZenMcpWorkspaceTools {
                 this.browser.nestFolder(win, group, parent);
               } else {
                 win.gBrowser.zenHandleTabMove(group, () =>
-                  parent.groupContainer.appendChild(group)
+                  parent.groupContainer.appendChild(group),
                 );
               }
             } else {
               const workspace = win.gZenWorkspaces.workspaceElement(
-                definition.spaceId
+                definition.spaceId,
               );
               const root =
                 definition.kind === "folder" || group.pinned
                   ? workspace.pinnedTabsContainer
                   : workspace.tabsContainer;
               win.gBrowser.zenHandleTabMove(group, () =>
-                root.insertBefore(group, root.lastChild)
+                root.insertBefore(group, root.lastChild),
               );
             }
           }
@@ -2427,8 +2438,8 @@ export class ZenMcpWorkspaceTools {
         groups.set(definition.groupId, group);
         return group;
       };
-      for (const definition of layout.groups.filter(group =>
-        needed.has(group.groupId)
+      for (const definition of layout.groups.filter((group) =>
+        needed.has(group.groupId),
       )) {
         ensure(definition);
       }
@@ -2451,7 +2462,7 @@ export class ZenMcpWorkspaceTools {
           requireValue(
             tab,
             "adoption_failed",
-            "Undo could not return the tab to its window"
+            "Undo could not return the tab to its window",
           );
           idMap.set(item.tabId, this.service.tabId(tab));
         }
@@ -2459,14 +2470,14 @@ export class ZenMcpWorkspaceTools {
         native.push({ tab, original: item });
       }
       for (const definition of layout.groups.filter(
-        group =>
+        (group) =>
           needed.has(group.groupId) &&
           group.kind !== "folder" &&
-          !groups.has(group.groupId)
+          !groups.has(group.groupId),
       )) {
         const tabs = native
-          .filter(value => value.original.groupId === definition.groupId)
-          .map(value => value.tab);
+          .filter((value) => value.original.groupId === definition.groupId)
+          .map((value) => value.tab);
         if (tabs.length) {
           groups.set(
             definition.groupId,
@@ -2476,13 +2487,13 @@ export class ZenMcpWorkspaceTools {
               color: definition.color,
               forSplitView: definition.kind === "split",
               insertBefore: tabs[0],
-            })
+            }),
           );
         }
       }
       // Both folder units and leaf-tab order are part of a sidebar snapshot.
       for (const order of layout.orders ?? []) {
-        const values = order.map(ref => {
+        const values = order.map((ref) => {
           try {
             return ref.group
               ? this.group(win, ref.id)
@@ -2499,19 +2510,21 @@ export class ZenMcpWorkspaceTools {
           const item = values[i];
           if (
             !item ||
-            !this.itemTabs(item).some(tab =>
-              [...idMap.values()].includes(this.service.tabId(tab))
+            !this.itemTabs(item).some((tab) =>
+              [...idMap.values()].includes(this.service.tabId(tab)),
             )
           ) {
             continue;
           }
           const next = values
             .slice(i + 1)
-            .find(value => value && value.parentElement === item.parentElement);
+            .find(
+              (value) => value && value.parentElement === item.parentElement,
+            );
           const previous = values
             .slice(0, i)
             .findLast(
-              value => value && value.parentElement === item.parentElement
+              (value) => value && value.parentElement === item.parentElement,
             );
           if (next) {
             win.gBrowser.moveTabBefore(item, next);
@@ -2528,13 +2541,13 @@ export class ZenMcpWorkspaceTools {
       this.operations,
       args.operationId,
       client,
-      "operation"
+      "operation",
     );
     this.reconcileClose(operation);
     requireValue(
       !operation.running,
       "operation_running",
-      "Wait for this operation to settle"
+      "Wait for this operation to settle",
     );
     if (operation.undone) {
       return {
@@ -2546,13 +2559,13 @@ export class ZenMcpWorkspaceTools {
     requireValue(
       operation.undoable,
       "not_undoable",
-      "This operation has no completed effects to undo"
+      "This operation has no completed effects to undo",
     );
-    const windows = operation.windowIds.map(id => this.browser.window(id));
+    const windows = operation.windowIds.map((id) => this.browser.window(id));
     requireValue(
       this.signature(windows) === operation.afterSignature,
       "undo_conflict",
-      "Tabs changed after this operation; undo will not overwrite later work"
+      "Tabs changed after this operation; undo will not overwrite later work",
     );
     const focus = this.focus(windows);
     operation.running = true;
@@ -2576,7 +2589,7 @@ export class ZenMcpWorkspaceTools {
             () => !this.service.listTabs(owner(tab)).includes(tab),
             signal,
             "Undo close is blocked",
-            1500
+            1500,
           );
           recovery.outcomes.push({ tabId: id, status: "closed" });
         }
@@ -2587,14 +2600,14 @@ export class ZenMcpWorkspaceTools {
           recovery.idMap,
           changed,
           signal,
-          { groupIds: operation.affectedGroups }
+          { groupIds: operation.affectedGroups },
         );
         // Remove only empty shells this operation itself created in the target.
         for (const created of [...(operation.createdGroups ?? [])].reverse()) {
           const win = this.browser.window(created.windowId);
           const group = this.browser
             .allGroups(win)
-            .find(item => item.id === created.groupId);
+            .find((item) => item.id === created.groupId);
           if (group && !this.groupTabs(group).length) {
             if (group.isZenFolder) {
               await this.removeEmptyFolder(group, signal);
@@ -2605,11 +2618,11 @@ export class ZenMcpWorkspaceTools {
         }
         if (operation.action === "discard" || operation.action === "pins") {
           for (const layout of operation.before) {
-            for (const original of layout.items.filter(item =>
-              changed.has(item.tabId)
+            for (const original of layout.items.filter((item) =>
+              changed.has(item.tabId),
             )) {
               const tab = this.browser.tab(
-                recovery.idMap.get(original.tabId) ?? original.tabId
+                recovery.idMap.get(original.tabId) ?? original.tabId,
               );
               if (original.loaded && !tab.linkedPanel) {
                 owner(tab).gBrowser.insertBrowser(tab);
