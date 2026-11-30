@@ -16,13 +16,13 @@ ChromeUtils.defineESModuleGetters(lazy, {
 ChromeUtils.defineLazyGetter(
   lazy,
   "l10n",
-  () => new Localization(["browser/preferences/zen-preferences.ftl"])
+  () => new Localization(["browser/preferences/zen-preferences.ftl"]),
 );
 
 ChromeUtils.defineLazyGetter(
   lazy,
   "customKeysL10n",
-  () => new Localization(["branding/brand.ftl", "browser/customkeys.ftl"])
+  () => new Localization(["branding/brand.ftl", "browser/customkeys.ftl"]),
 );
 
 const CUSTOM_KEYS_L10N_PREFIX = "customkeys-";
@@ -95,7 +95,7 @@ const CONFLICT_DEFAULT_BY_ID = new Map(
       "zen-close-all-unpinned-tabs",
       "zen-library-toggle",
     ],
-  }).flatMap(([value, ids]) => ids.map(id => [id, value]))
+  }).flatMap(([value, ids]) => ids.map((id) => [id, value])),
 );
 
 /**
@@ -241,7 +241,7 @@ async function defaultBindingOf(keyEl) {
   // macOS menu assignments replace the live attributes. Migration compares
   // against the underlying browser default, as CustomKeys does when resetting.
   const systemAssigned = lazy.CustomKeys.isSystemAssigned(keyEl);
-  const read = name => {
+  const read = (name) => {
     const attr = !systemAssigned
       ? name
       : name == "data-l10n-id"
@@ -292,7 +292,7 @@ class nsZenKeyboardShortcuts {
       return null;
     }
     const keyEl = window.document.querySelector(
-      `key[command="${window.CSS.escape(command)}"]:not([disabled="true"])`
+      `key[command="${window.CSS.escape(command)}"]:not([disabled="true"])`,
     );
     if (!keyEl?.hasAttribute("key") && !keyEl?.hasAttribute("keycode")) {
       return null;
@@ -301,8 +301,8 @@ class nsZenKeyboardShortcuts {
   }
 
   initWindow(window) {
-    window.addEventListener("ZenShortcutBlocked", event =>
-      this.#onShortcutBlocked(window, event)
+    window.addEventListener("ZenShortcutBlocked", (event) =>
+      this.#onShortcutBlocked(window, event),
     );
     this.#applyDefaultConflicts(window);
   }
@@ -327,13 +327,13 @@ class nsZenKeyboardShortcuts {
     try {
       const categories = await this.getShortcuts(window);
       action = categories
-        .flatMap(category => category.keys)
-        .find(key => key.id == keyEl.id)?.title;
+        .flatMap((category) => category.keys)
+        .find((key) => key.id == keyEl.id)?.title;
     } catch (e) {
       console.error("Zen CKS: Could not name the blocked shortcut", e);
     }
     action ||= await window.document.l10n.formatValue(
-      "zen-shortcut-blocked-toast-default-action"
+      "zen-shortcut-blocked-toast-default-action",
     );
     if (window.closed || this.#lastBlocked.get(window) !== armed) {
       return;
@@ -350,7 +350,7 @@ class nsZenKeyboardShortcuts {
   get conflictsEnabled() {
     return Services.prefs.getBoolPref(
       "zen.keyboard.shortcuts.override-page-shortcuts",
-      true
+      true,
     );
   }
 
@@ -379,7 +379,7 @@ class nsZenKeyboardShortcuts {
     }
     lazy.CustomKeys.setZenConflict(
       id,
-      value == this.getDefaultConflict(id) ? null : value
+      value == this.getDefaultConflict(id) ? null : value,
     );
   }
 
@@ -424,7 +424,7 @@ class nsZenKeyboardShortcuts {
       }
     }
     const ids = [...l10nIds];
-    const values = await lazy.l10n.formatValues(ids.map(id => ({ id })));
+    const values = await lazy.l10n.formatValues(ids.map((id) => ({ id })));
     const text = Object.fromEntries(ids.map((id, i) => [id, values[i] ?? id]));
 
     const zenKeys = {};
@@ -480,7 +480,7 @@ class nsZenKeyboardShortcuts {
     const categories = await this.addKeys(actor, actor.getKeys());
     const l10nIds = new Set();
     for (const [label, keys] of Object.entries(categories)) {
-      for (const text of [label, ...Object.values(keys).map(k => k.title)]) {
+      for (const text of [label, ...Object.values(keys).map((k) => k.title)]) {
         if (text?.startsWith(CUSTOM_KEYS_L10N_PREFIX)) {
           l10nIds.add(text);
         }
@@ -488,15 +488,15 @@ class nsZenKeyboardShortcuts {
     }
     const ids = [...l10nIds];
     const messages = await lazy.customKeysL10n.formatMessages(
-      ids.map(id => ({ id }))
+      ids.map((id) => ({ id })),
     );
     const text = Object.fromEntries(
       ids.map((id, i) => [
         id,
         messages[i]?.value ??
-          messages[i]?.attributes?.find(a => a.name == "heading")?.value ??
+          messages[i]?.attributes?.find((a) => a.name == "heading")?.value ??
           id,
-      ])
+      ]),
     );
     return Object.entries(categories)
       .map(([label, keys]) => ({
@@ -507,7 +507,7 @@ class nsZenKeyboardShortcuts {
           title: text[data.title] ?? data.title ?? id,
         })),
       }))
-      .filter(category => category.keys.length);
+      .filter((category) => category.keys.length);
   }
 
   /**
@@ -557,7 +557,9 @@ class nsZenKeyboardShortcuts {
    */
   migrateLegacyShortcuts(window) {
     this.#legacyMigration ??= this.#migrateLegacyShortcuts(window)
-      .catch(e => console.error("Zen CKS: Legacy shortcut migration failed", e))
+      .catch((e) =>
+        console.error("Zen CKS: Legacy shortcut migration failed", e),
+      )
       .finally(() => {
         this.#legacyMigration = null;
       });

@@ -315,6 +315,10 @@ def toolchains(ctx: Context, required: bool = True) -> Dict[str, Any]:
 def build_env(ctx: Context, chain: Dict[str, Any]) -> Dict[str, str]:
     env = dict(os.environ)
     prefixes = [str(Path(chain[name]["path"]).parent) for name in ("node", "python", "rust")]
+    # Firefox 161's noninteractive bootstrap otherwise offers to append this
+    # directory to the user's shell startup files and automatically accepts.
+    # Make it available only to our child process, after the pinned tools.
+    prefixes.append(str(ctx.local / "mozbuild" / "bin"))
     sccache_directory = ctx.local / "mozbuild" / "sccache"
     if sccache_directory.is_dir():
         prefixes.insert(0, str(sccache_directory))

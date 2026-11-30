@@ -321,7 +321,12 @@ test("gesture end during closing overshoot preserves the spring until its endpoi
 test("window unload invalidates pending preparation and releases mounted content", async () => {
   const s = setup();
   let released = false;
-  s.lib._content = { children: [], replaceChildren: () => { released = true; } };
+  s.lib._content = {
+    children: [],
+    replaceChildren: () => {
+      released = true;
+    },
+  };
   const opening = s.Library.animateProgress(1);
   s.lib.handleEvent({ type: "unload" });
   await s.flush();
@@ -432,9 +437,18 @@ test("mount completion after closing cannot focus the hidden section", async () 
   s.complete();
   let mounted;
   let focuses = 0;
-  s.lib.updateComplete = new Promise(resolve => { mounted = resolve; });
+  s.lib.updateComplete = new Promise((resolve) => {
+    mounted = resolve;
+  });
   s.lib._content = {
-    children: [{ dataset: { section: "spaces" }, onLibraryOpened() { focuses++; } }],
+    children: [
+      {
+        dataset: { section: "spaces" },
+        onLibraryOpened() {
+          focuses++;
+        },
+      },
+    ],
   };
   await s.Library.startSwipe();
   await s.Library.animateProgress(0);

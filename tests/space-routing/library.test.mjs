@@ -6,9 +6,9 @@ import vm from "node:vm";
 const source = readFileSync(
   new URL(
     "../../src/zen/library/sections/ZenLibrarySpaceRoutingSection.mjs",
-    import.meta.url
+    import.meta.url,
   ),
-  "utf8"
+  "utf8",
 );
 const html = (strings, ...values) => ({ strings, values });
 
@@ -51,13 +51,13 @@ function setup() {
     getDefaultExternalRoute: () => "first-space",
     createNewRoute: () => ({ id: "new" }),
     updateRoute(route) {
-      routeList = [...routeList.filter(item => item.id !== route.id), route];
+      routeList = [...routeList.filter((item) => item.id !== route.id), route];
     },
     saveRoutes() {
       saves++;
     },
     moveRoute(id, offset) {
-      const index = routeList.findIndex(route => route.id === id);
+      const index = routeList.findIndex((route) => route.id === id);
       const next = index + offset;
       if (next < 0 || next >= routeList.length) return false;
       const list = [...routeList];
@@ -110,7 +110,7 @@ function setup() {
       .replace(/^import[\s\S]*?from "[^"]+";\s*/gm, "")
       .replace("export class", "class") +
       "\nglobalThis.section = new ZenLibrarySpaceRoutingSection();",
-    context
+    context,
   );
   context.section.connectedCallback();
   return {
@@ -127,28 +127,30 @@ test("Library edits preserve existing URL-mask routes and the first-Space destin
   s.section.draft = { ...s.routes()[0] };
   click(s.section.renderPanel(), "zen-library-routing-save", s.section);
   assert.equal(s.saves(), 1);
-  const saved = s.routes().find(route => route.id === "a");
+  const saved = s.routes().find((route) => route.id === "a");
   assert.equal(saved.matchType, "url-mask");
   assert.equal(saved.openIn, "first-space");
   assert.equal(saved.reference, "github.com/Onigo/*");
   const footer = templates(s.section.renderFooter());
   assert.ok(
-    footer.some(template => template.values.includes("first-space")),
-    "Picker must not reinterpret first-Space as most-recent"
+    footer.some((template) => template.values.includes("first-space")),
+    "Picker must not reinterpret first-Space as most-recent",
   );
 });
 
 test("Library exposes rule priority changes and persists the new order", () => {
   const s = setup();
-  const buttons = templates(s.section.renderItems()).filter(template =>
-    template.values.includes("zen-space-routing-move-down")
+  const buttons = templates(s.section.renderItems()).filter((template) =>
+    template.values.includes("zen-space-routing-move-down"),
   );
   assert.ok(buttons.length);
-  const handler = buttons[0].values.find(value => typeof value === "function");
+  const handler = buttons[0].values.find(
+    (value) => typeof value === "function",
+  );
   handler({ stopPropagation() {} });
   assert.deepEqual(
-    s.routes().map(route => route.id),
-    ["b", "a"]
+    s.routes().map((route) => route.id),
+    ["b", "a"],
   );
   assert.equal(s.saves(), 1);
 });
@@ -157,18 +159,18 @@ test("closing or switching the Library section cancels pending AI initialization
   const s = setup();
   s.section.onShown();
   s.section.onHidden();
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(s.starts(), 0);
   s.section.onShown();
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(s.starts(), 1);
   s.section.onLibraryOpened();
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(s.starts(), 1, "One shared controller per active section");
   s.section.onLibraryClosing();
   assert.equal(s.stops(), 1);
   s.section.onShown();
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(s.starts(), 2);
   s.section.disconnectedCallback();
   assert.equal(s.stops(), 2);
@@ -178,10 +180,20 @@ test("Library retains a LittleZen manual destination and labels it distinctly fr
   const s = setup();
   s.section.draft = { ...s.routes()[0], openIn: "little-window" };
   const picker = templates(s.section.renderPanel());
-  assert.ok(picker.some(template => template.values.includes("little-window")));
+  assert.ok(
+    picker.some((template) => template.values.includes("little-window")),
+  );
   click(s.section.renderPanel(), "zen-library-routing-save", s.section);
-  const saved = s.routes().find(route => route.id === "a");
+  const saved = s.routes().find((route) => route.id === "a");
   assert.equal(saved.openIn, "little-window");
-  assert.ok(templates(s.section.renderItems()).some(template => template.values.includes("library-space-routing-little-window")));
-  assert.ok(templates(s.section.renderFooter()).some(template => template.values.includes("zen-space-routing-first-space")));
+  assert.ok(
+    templates(s.section.renderItems()).some((template) =>
+      template.values.includes("library-space-routing-little-window"),
+    ),
+  );
+  assert.ok(
+    templates(s.section.renderFooter()).some((template) =>
+      template.values.includes("zen-space-routing-first-space"),
+    ),
+  );
 });

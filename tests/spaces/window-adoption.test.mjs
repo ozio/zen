@@ -28,12 +28,12 @@ try {
       ? readFileSync(join(process.env.ZEN_TEST_GECKO_SOURCE_ROOT, target))
       : execFileSync("git", ["show", `HEAD:${target}`], {
           cwd: join(root, "engine"),
-        })
+        }),
   );
   execFileSync("git", ["apply", "--"], {
     cwd: temp,
     input: readFileSync(
-      join(root, "src/browser/components/tabbrowser/Tabbrowser-sys-mjs.patch")
+      join(root, "src/browser/components/tabbrowser/Tabbrowser-sys-mjs.patch"),
     ),
   });
   source = readFileSync(join(temp, target), "utf8");
@@ -84,8 +84,8 @@ for (const container of [0, 6]) {
         linkedPanel: loaded ? "panel" : null,
         container: { tabDragAndDrop: { finishAnimateTabMove() {} } },
         userContextId: container,
-        hasAttribute: name => name === "usercontextid" && container !== 0,
-        getAttribute: name =>
+        hasAttribute: (name) => name === "usercontextid" && container !== 0,
+        getAttribute: (name) =>
           name === "usercontextid" && container !== 0 ? String(container) : "",
       };
       const adopted = adoptTab.call(browser, original, {

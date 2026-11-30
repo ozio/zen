@@ -43,10 +43,21 @@ const chromeWindow = { gBrowser: { selectedBrowser: {} } };
 const nodes = [];
 const chromeDocument = {
   createElementNS(namespace, tag) {
-    const node = { namespace, tag, children: [], listeners: {}, attrs: {},
-      append(...children) { this.children.push(...children); },
-      setAttribute(name, value) { this.attrs[name] = value; },
-      addEventListener(name, action) { this.listeners[name] = action; },
+    const node = {
+      namespace,
+      tag,
+      children: [],
+      listeners: {},
+      attrs: {},
+      append(...children) {
+        this.children.push(...children);
+      },
+      setAttribute(name, value) {
+        this.attrs[name] = value;
+      },
+      addEventListener(name, action) {
+        this.listeners[name] = action;
+      },
     };
     nodes.push(node);
     return node;
@@ -56,7 +67,11 @@ class Base {
   constructor() {
     this.browserWindow = chromeWindow;
     for (const removed of ["window", "document"]) {
-      Object.defineProperty(this, removed, { get() { throw new Error(`Removed Firefox160 alias: ${removed}`); } });
+      Object.defineProperty(this, removed, {
+        get() {
+          throw new Error(`Removed Firefox160 alias: ${removed}`);
+        },
+      });
     }
     this.inputField = {};
     this.value = "";
@@ -237,8 +252,12 @@ test("Firefox160 document API builds the Tab hint and click enters the selected 
   const input = harness();
   const inserted = [];
   input._inputContainer = {
-    append(node) { inserted.push(node); },
-    insertBefore(node) { inserted.unshift(node); },
+    append(node) {
+      inserted.push(node);
+    },
+    insertBefore(node) {
+      inserted.unshift(node);
+    },
   };
   input.inputField.closest = () => ({});
   input._zenEnsureSiteSearchUI();

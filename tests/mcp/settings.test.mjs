@@ -18,18 +18,18 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 const prefRoot = "src/browser/components/preferences/";
 const source = readFileSync(join(root, prefRoot, "zen-mcp.js"), "utf8");
 const markup = readFileSync(join(root, prefRoot, "zenMcp.inc.xhtml"), "utf8");
-const locale = language =>
+const locale = (language) =>
   readFileSync(
     join(root, `locales/${language}/browser/browser/preferences/zen-mcp.ftl`),
-    "utf8"
+    "utf8",
   );
-const messageIds = text =>
+const messageIds = (text) =>
   new Set(
-    Array.from(text.matchAll(/^([a-z][a-z0-9-]*)\s*=/gm), match => match[1])
+    Array.from(text.matchAll(/^([a-z][a-z0-9-]*)\s*=/gm), (match) => match[1]),
   );
 const messages = messageIds(locale("en-US"));
 const flush = async () => {
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
 };
 const deferred = () => {
   let resolve;
@@ -96,7 +96,7 @@ class Element {
   }
   contains(element) {
     return (
-      this === element || this.children.some(child => child.contains(element))
+      this === element || this.children.some((child) => child.contains(element))
     );
   }
   closest(selector) {
@@ -105,7 +105,7 @@ class Element {
     return this.parentNode?.closest(selector) || null;
   }
   querySelectorAll(tag) {
-    return this.children.flatMap(child => [
+    return this.children.flatMap((child) => [
       ...(child.localName === tag ? [child] : []),
       ...child.querySelectorAll(tag),
     ]);
@@ -119,17 +119,17 @@ function harness({ kind = "main", category = "paneZenMcp" } = {}) {
   const elements = new Map(
     Array.from(
       markup.matchAll(/<([\w:]+)([^>]*\sid="([^"]+)"[^>]*)>/g),
-      match => {
+      (match) => {
         const element = new Element(match[1].replace("html:", ""), match[3]);
         element.hidden = /\shidden="true"/.test(match[2]);
         element.disabled = /\sdisabled="true"/.test(match[2]);
         return [match[3], element];
-      }
-    )
+      },
+    ),
   );
   const document = new Element("document");
-  document.getElementById = id => elements.get(id) || null;
-  document.createXULElement = tag => new Element(tag);
+  document.getElementById = (id) => elements.get(id) || null;
+  document.createXULElement = (tag) => new Element(tag);
   document.createDocumentFragment = () => new Element("fragment");
   document.l10n = {
     setAttributes(element, id, args) {
@@ -146,7 +146,7 @@ function harness({ kind = "main", category = "paneZenMcp" } = {}) {
       get() {
         throw new Error("UI storage is forbidden");
       },
-    }
+    },
   );
   window.localStorage = denyStorage;
   window.sessionStorage = denyStorage;
@@ -166,11 +166,11 @@ function harness({ kind = "main", category = "paneZenMcp" } = {}) {
   const clipboard = [];
   const logs = [];
   let grants = 0;
-  const notify = data => {
+  const notify = (data) => {
     for (const observer of observers)
       observer.observe(null, "zen-mcp-state-changed", JSON.stringify(data));
   };
-  const makeGrant = client => {
+  const makeGrant = (client) => {
     const token = `synthetic-token-${++grants}`;
     const config = {
       mcpServers: {
@@ -221,14 +221,14 @@ function harness({ kind = "main", category = "paneZenMcp" } = {}) {
     },
     async rotateClient(id) {
       calls.push(["rotateClient", id]);
-      const client = status.clients.find(value => value.id === id);
+      const client = status.clients.find((value) => value.id === id);
       assert.ok(client, "Client must exist");
       notify({ kind: "clients:rotate", clientId: id });
       return makeGrant(client);
     },
     async revokeClient(id) {
       calls.push(["revokeClient", id]);
-      status.clients = status.clients.filter(client => client.id !== id);
+      status.clients = status.clients.filter((client) => client.id !== id);
       notify({ kind: "clients:revoke", clientId: id });
     },
     async connectAgent(agent) {
@@ -257,7 +257,7 @@ function harness({ kind = "main", category = "paneZenMcp" } = {}) {
       },
     },
     Services: {
-      io: { newURI: value => value },
+      io: { newURI: (value) => value },
       scriptSecurityManager: { getSystemPrincipal: () => ({ kind: "system" }) },
       prefs: denyStorage,
       obs: {
@@ -304,17 +304,17 @@ function harness({ kind = "main", category = "paneZenMcp" } = {}) {
       },
     },
   });
-  context.gotoPref = async next => {
+  context.gotoPref = async (next) => {
     context.gLastCategory.category = next;
     document.dispatch("paneshown", { detail: { category: next } });
   };
   vm.runInContext(source, context, { filename: "zen-mcp.js" });
   const pane = context.gZenMcpSettings;
-  const element = id => {
+  const element = (id) => {
     assert.ok(elements.has(id), `Element ${id} must exist`);
     return elements.get(id);
   };
-  const command = async id => {
+  const command = async (id) => {
     element(id).dispatch("command");
     await flush();
   };
@@ -322,10 +322,12 @@ function harness({ kind = "main", category = "paneZenMcp" } = {}) {
     element("zenMcpClientName").value = name;
     await command("zenMcpAddClient");
   };
-  const rowButton = action =>
+  const rowButton = (action) =>
     element("zenMcpClientsList")
       .querySelectorAll("button")
-      .find(button => button.getAttribute("data-mcp-client-action") === action);
+      .find(
+        (button) => button.getAttribute("data-mcp-client-action") === action,
+      );
   const assertCleared = () => {
     assert.equal(pane._grant, null);
     assert.equal(element("zenMcpGrant").hidden, true);
@@ -383,7 +385,7 @@ test("native category, module, include and script package patch apply to Firefox
           ? readFileSync(join(process.env.ZEN_TEST_GECKO_SOURCE_ROOT, path))
           : execFileSync("git", ["show", `HEAD:${path}`], {
               cwd: join(root, "engine"),
-            })
+            }),
       );
       execFileSync("git", ["apply", "--"], {
         cwd: directory,
@@ -392,15 +394,15 @@ test("native category, module, include and script package patch apply to Firefox
     }
     const xhtml = readFileSync(
       join(directory, "browser/components/preferences/preferences.xhtml"),
-      "utf8"
+      "utf8",
     );
     const js = readFileSync(
       join(directory, "browser/components/preferences/preferences.js"),
-      "utf8"
+      "utf8",
     );
     const jar = readFileSync(
       join(directory, "browser/components/preferences/jar.mn"),
-      "utf8"
+      "utf8",
     );
     assert.match(xhtml, /id="category-zen-mcp"[\s\S]*?view="paneZenMcp"/);
     assert.match(xhtml, /#include zenMcp\.inc\.xhtml/);
@@ -408,27 +410,32 @@ test("native category, module, include and script package patch apply to Firefox
     assert.match(jar, /content\/browser\/preferences\/zen-mcp\.js/);
     assert.match(
       markup,
-      /src="chrome:\/\/browser\/content\/preferences\/zen-mcp\.js"/
+      /src="chrome:\/\/browser\/content\/preferences\/zen-mcp\.js"/,
     );
     assert.match(
       readFileSync(join(root, prefRoot, "zen-preferences-links.xhtml"), "utf8"),
-      /href="browser\/preferences\/zen-mcp\.ftl"/
+      /href="browser\/preferences\/zen-mcp\.ftl"/,
     );
-    assert.match(js, /register_module\("paneZenMarketplace", gZenMarketplaceManager\)/);
+    assert.match(
+      js,
+      /register_module\("paneZenMarketplace", gZenMarketplaceManager\)/,
+    );
     // Zen 1.24.3b moved those three controls into its native Settings window.
     const settings = join(root, "src/zen/settings");
     const sidebar = readFileSync(join(settings, "sidebar.inc.xhtml"), "utf8");
     for (const pane of ["appearance", "tabs", "shortcuts"]) {
       assert.ok(sidebar.includes(`data-pane="${pane}"`));
       assert.ok(
-        readFileSync(join(settings, "panes", pane + ".inc.xhtml"), "utf8")
-          .includes(`data-pane="${pane}"`)
+        readFileSync(
+          join(settings, "panes", pane + ".inc.xhtml"),
+          "utf8",
+        ).includes(`data-pane="${pane}"`),
       );
     }
     assert.match(sidebar, /data-action="open-mcp-settings"/);
     assert.match(
       readFileSync(join(settings, "ZenSettingsWindow.mjs"), "utf8"),
-      /"open-mcp-settings":\s*"paneZenMcp"/
+      /"open-mcp-settings":\s*"paneZenMcp"/,
     );
     assert.doesNotMatch(js, /register_module\("paneZenCKS"/);
     assert.doesNotMatch(xhtml, /#include zenKeyboardShortcuts\.inc\.xhtml/);
@@ -447,11 +454,14 @@ test("both locales cover markup, runtime messages, and unrestricted browser Java
   }
   assert.match(locale("en-US"), /private browsing data and saved passwords/);
   assert.match(locale("ru"), /данным приватных окон и сохранённым паролям/);
-  const ids = Array.from(markup.matchAll(/\sid="([^"]+)"/g), match => match[1]);
+  const ids = Array.from(
+    markup.matchAll(/\sid="([^"]+)"/g),
+    (match) => match[1],
+  );
   assert.equal(
     new Set(ids).size,
     ids.length,
-    "Native control IDs must be unique"
+    "Native control IDs must be unique",
   );
   assert.doesNotMatch(markup, /\bpersist=|\bpreference=|on(?:click|command)=/);
   for (const id of ["zenMcpToken", "zenMcpJsonConfig", "zenMcpCodexConfig"]) {
@@ -471,13 +481,13 @@ test("opening settings is idempotent, starts disabled, and has no credential sid
   assert.equal(h.element("zenMcpEnabled").disabled, false);
   assert.equal(
     h.element("zenMcpStatus").getAttribute("data-l10n-id"),
-    "zen-mcp-status-disabled"
+    "zen-mcp-status-disabled",
   );
   assert.equal(
     h.calls.filter(
-      ([method]) => method === "setEnabled" || method === "addClient"
+      ([method]) => method === "setEnabled" || method === "addClient",
     ).length,
-    0
+    0,
   );
   h.assertCleared();
   assert.deepEqual(h.clipboard, []);
@@ -491,11 +501,13 @@ test("enabled state and server failure come from the service; Playground gets it
   h.element("zenMcpEnabled").checked = true;
   await h.command("zenMcpEnabled");
   assert.ok(
-    h.calls.some(([method, value]) => method === "setEnabled" && value === true)
+    h.calls.some(
+      ([method, value]) => method === "setEnabled" && value === true,
+    ),
   );
   assert.equal(
     h.element("zenMcpStatus").getAttribute("data-l10n-id"),
-    "zen-mcp-status-running"
+    "zen-mcp-status-running",
   );
   h.status.running = false;
   h.status.error = "The local port is already in use";
@@ -503,13 +515,13 @@ test("enabled state and server failure come from the service; Playground gets it
   await flush();
   assert.equal(
     h.element("zenMcpStatus").getAttribute("data-l10n-id"),
-    "zen-mcp-status-stopped"
+    "zen-mcp-status-stopped",
   );
   assert.equal(h.element("zenMcpServerError").hidden, false);
   assert.equal(
     JSON.parse(h.element("zenMcpServerError").getAttribute("data-l10n-args"))
       .error,
-    h.status.error
+    h.status.error,
   );
   await h.command("zenMcpCopyEndpoint");
   assert.equal(h.clipboard[0], h.status.endpoint);
@@ -525,7 +537,7 @@ test("port edits survive status refresh and only valid or empty ports reach the 
     await h.command("zenMcpApplyPort");
     assert.equal(
       h.element("zenMcpOperationError").getAttribute("data-l10n-id"),
-      "zen-mcp-error-port"
+      "zen-mcp-error-port",
     );
   }
   input.value = "";
@@ -549,7 +561,7 @@ test("port edits survive status refresh and only valid or empty ports reach the 
     [
       ["setPort", 49123],
       ["setPort", 0],
-    ]
+    ],
   );
 });
 
@@ -560,7 +572,7 @@ test("client creation shows a one-time token and copies exact JSON and Codex TOM
     await h.create(name);
     assert.equal(
       h.element("zenMcpOperationError").getAttribute("data-l10n-id"),
-      "zen-mcp-error-name"
+      "zen-mcp-error-name",
     );
   }
   assert.equal(h.calls.filter(([method]) => method === "addClient").length, 0);
@@ -572,17 +584,17 @@ test("client creation shows a one-time token and copies exact JSON and Codex TOM
   assert.deepEqual(
     h.clipboard,
     [],
-    "Issuing a token must not write the clipboard automatically"
+    "Issuing a token must not write the clipboard automatically",
   );
   await h.command("zenMcpCopyJson");
   assert.equal(
     JSON.parse(h.clipboard[0]).mcpServers.zen_playground.headers.Authorization,
-    "Bearer synthetic-token-1"
+    "Bearer synthetic-token-1",
   );
   await h.command("zenMcpCopyCodex");
   assert.equal(
     h.clipboard[1],
-    '[mcp_servers.zen_playground]\nurl = "http://127.0.0.1:3924/mcp"\n\n[mcp_servers.zen_playground.http_headers]\nAuthorization = "Bearer synthetic-token-1"\n'
+    '[mcp_servers.zen_playground]\nurl = "http://127.0.0.1:3924/mcp"\n\n[mcp_servers.zen_playground.http_headers]\nAuthorization = "Bearer synthetic-token-1"\n',
   );
   await h.command("zenMcpCopyToken");
   assert.equal(h.clipboard[2], "synthetic-token-1");
@@ -606,21 +618,21 @@ test("agent buttons install separate connections and token-free skills without e
   await h.command("zenMcpCopyClaudeCommand");
   assert.match(
     h.clipboard[1],
-    /claude mcp add --transport http --scope user zen /
+    /claude mcp add --transport http --scope user zen /,
   );
   await h.command("zenMcpInstallCodexSkill");
   await h.command("zenMcpInstallClaudeSkill");
   await h.command("zenMcpOpenCodexSkills");
   assert.deepEqual(
     h.calls.find(([method]) => method === "openSkills"),
-    ["openSkills", "codex://skills", "system"]
+    ["openSkills", "codex://skills", "system"],
   );
   assert.deepEqual(
     h.calls.filter(([method]) => method === "installAgentSkill"),
     [
       ["installAgentSkill", "codex"],
       ["installAgentSkill", "claude"],
-    ]
+    ],
   );
   assert.equal(h.status.enabled, false);
   assert.equal(h.element("zenMcpEnabled").checked, false);
@@ -653,7 +665,7 @@ test("configuration strings escape tokens and the UI never retains extra credent
   });
   const original = h.service.addClient;
   const token = "synthetic\"token\\line'[injected]";
-  h.service.addClient = async name => {
+  h.service.addClient = async (name) => {
     const result = await original(name);
     result.token = token;
     result.config.mcpServers.zen.headers.Authorization = `Bearer ${token}`;
@@ -664,22 +676,22 @@ test("configuration strings escape tokens and the UI never retains extra credent
   await h.create();
   assert.doesNotMatch(
     JSON.stringify(h.pane._status),
-    /unexpected-status-secret/
+    /unexpected-status-secret/,
   );
   await h.command("zenMcpCopyCodex");
   const copied = h.clipboard[0];
   assert.equal(
     JSON.parse(/^Authorization = (.+)$/m.exec(copied)[1]),
-    `Bearer ${token}`
+    `Bearer ${token}`,
   );
   assert.deepEqual(
-    copied.split("\n").filter(line => line.startsWith("[")),
-    ["[mcp_servers.zen]", "[mcp_servers.zen.http_headers]"]
+    copied.split("\n").filter((line) => line.startsWith("[")),
+    ["[mcp_servers.zen]", "[mcp_servers.zen.http_headers]"],
   );
   await h.command("zenMcpCopyJson");
   assert.equal(
     JSON.parse(h.clipboard[1]).mcpServers.zen.headers.Authorization,
-    `Bearer ${token}`
+    `Bearer ${token}`,
   );
   h.notify({});
   h.assertCleared();
@@ -699,11 +711,11 @@ test("client row actions replace and revoke tokens; external revocation clears a
     .querySelectorAll("description");
   assert.equal(
     metadata[1].getAttribute("data-l10n-id"),
-    "zen-mcp-client-last-used"
+    "zen-mcp-client-last-used",
   );
   assert.equal(
     JSON.parse(metadata[1].getAttribute("data-l10n-args")).lastUsedAt,
-    Date.parse(h.status.clients[0].lastUsedAt)
+    Date.parse(h.status.clients[0].lastUsedAt),
   );
   h.rowButton("revoke").dispatch("command");
   await flush();
@@ -735,7 +747,7 @@ test("navigation, pagehide, and unload clear grants and prevent late asynchronou
   const h = harness();
   await h.pane.init();
   const held = deferred();
-  h.service.addClient = async name => {
+  h.service.addClient = async (name) => {
     h.calls.push(["addClient", name]);
     const client = {
       id: "held-client",
@@ -814,7 +826,7 @@ test("failed operations are never retried or logged with exception secrets; init
   assert.equal(h.element("zenMcpRefresh").disabled, false);
   assert.equal(
     h.element("zenMcpOperationError").getAttribute("data-l10n-id"),
-    "zen-mcp-error-initialize"
+    "zen-mcp-error-initialize",
   );
   await h.command("zenMcpRefresh");
   assert.equal(h.element("zenMcpEnabled").disabled, false);
@@ -827,12 +839,12 @@ test("failed operations are never retried or logged with exception secrets; init
   assert.equal(creations, 1);
   assert.equal(
     h.element("zenMcpOperationError").getAttribute("data-l10n-id"),
-    "zen-mcp-error-create"
+    "zen-mcp-error-create",
   );
   h.assertCleared();
   assert.doesNotMatch(
     JSON.stringify([...h.element("zenMcpOperationError").attributes]),
-    /synthetic-secret-in-error/
+    /synthetic-secret-in-error/,
   );
   assert.deepEqual(h.logs, []);
 });

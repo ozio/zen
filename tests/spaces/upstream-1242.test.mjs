@@ -88,7 +88,9 @@ function setup({
     background.querySelector = () => grain;
     background.animate = grain.animate = (properties, options) => {
       let finish;
-      const finished = new Promise(resolve => { finish = resolve; });
+      const finished = new Promise((resolve) => {
+        finish = resolve;
+      });
       const animation = {
         finished,
         completed: false,
@@ -208,7 +210,9 @@ function setup({
       tabsWrapper: element(),
       updateTabsToolbar() {},
       motion: {
-        spring: { applyToOptions: ({ duration }) => ({ ease: x => x, duration }) },
+        spring: {
+          applyToOptions: ({ duration }) => ({ ease: (x) => x, duration }),
+        },
         animate(target, properties) {
           let resolve;
           const promise = new Promise((done) => {
@@ -340,7 +344,9 @@ test("a released partial swipe crossfades gradients and grain from the painted i
     assert.equal(s.crossfades[offset].properties.opacity[0], 1 - shown);
     assert.equal(s.crossfades[offset + 1].properties.opacity[0], shown);
     assert.ok(
-      s.crossfades[offset + 2].properties.opacity[0].endsWith(`* ${1 - shown})`),
+      s.crossfades[offset + 2].properties.opacity[0].endsWith(
+        `* ${1 - shown})`,
+      ),
     );
     assert.ok(
       s.crossfades[offset + 3].properties.opacity[0].endsWith(`* ${shown})`),
@@ -358,8 +364,16 @@ test("a new drag retains its strip, essentials and grain crossfade when the old 
   await settle();
   assert.equal(s.manager.isChangingWorkspace, true);
   assert.ok(s.animations.length > 0);
-  assert.equal(s.crossfades.length, 8, "Both gradient and grain pseudo-elements animate");
-  assert.ok(s.crossfades.every(({ options }) => ["::before", "::after"].includes(options.pseudoElement)));
+  assert.equal(
+    s.crossfades.length,
+    8,
+    "Both gradient and grain pseudo-elements animate",
+  );
+  assert.ok(
+    s.crossfades.every(({ options }) =>
+      ["::before", "::after"].includes(options.pseudoElement),
+    ),
+  );
   assert.equal(s.event("MozSwipeGestureMayStart").defaultPrevented, true);
   s.event("MozSwipeGestureStart");
   assert.ok(

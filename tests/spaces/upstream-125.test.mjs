@@ -5,11 +5,11 @@ import vm from "node:vm";
 
 const managerSource = readFileSync(
   new URL("../../src/zen/spaces/ZenSpaceManager.mjs", import.meta.url),
-  "utf8"
+  "utf8",
 );
 const creationSource = readFileSync(
   new URL("../../src/zen/spaces/ZenSpaceCreation.mjs", import.meta.url),
-  "utf8"
+  "utf8",
 );
 
 function element(id = "") {
@@ -21,9 +21,9 @@ function element(id = "") {
     hidden: false,
     isConnected: true,
     setAttribute: (key, value) => attributes.set(key, String(value)),
-    getAttribute: key => attributes.get(key) ?? null,
-    hasAttribute: key => attributes.has(key),
-    removeAttribute: key => attributes.delete(key),
+    getAttribute: (key) => attributes.get(key) ?? null,
+    hasAttribute: (key) => attributes.has(key),
+    removeAttribute: (key) => attributes.delete(key),
     addEventListener() {},
     focus() {},
   };
@@ -31,7 +31,9 @@ function element(id = "") {
 
 function managerSetup() {
   const spaces = [{ uuid: "alpha" }, { uuid: "beta" }];
-  const strips = new Map(spaces.map(space => [space.uuid, element(space.uuid)]));
+  const strips = new Map(
+    spaces.map((space) => [space.uuid, element(space.uuid)]),
+  );
   const events = [],
     moves = [],
     flushes = [];
@@ -54,21 +56,22 @@ function managerSetup() {
   };
   for (const node of strips.values()) {
     Object.defineProperty(node, "nextSibling", {
-      get: () => scrollbox.children[scrollbox.children.indexOf(node) + 1] ?? null,
+      get: () =>
+        scrollbox.children[scrollbox.children.indexOf(node) + 1] ?? null,
     });
     node.pinnedTabsContainer = { children: [] };
     node.tabsContainer = { children: [] };
   }
   const browser = {
     tabs: [],
-    isTab: node => node.kind === "tab",
-    isTabGroup: node => node.kind === "group",
-    TabStateFlusher: { flush: node => flushes.push(node) },
+    isTab: (node) => node.kind === "tab",
+    isTabGroup: (node) => node.kind === "group",
+    TabStateFlusher: { flush: (node) => flushes.push(node) },
   };
   const context = vm.createContext({
-    window: { dispatchEvent: event => events.push(event.type) },
+    window: { dispatchEvent: (event) => events.push(event.type) },
     document: {
-      getElementById: id =>
+      getElementById: (id) =>
         id === "tabbrowser-arrowscrollbox" ? scrollbox : strips.get(id),
       querySelectorAll: () => [],
     },
@@ -86,12 +89,21 @@ function managerSetup() {
   const manager = context.window.gZenWorkspaces;
   manager._workspaceCache = spaces;
   Object.defineProperty(manager, "activeWorkspace", { value: "beta" });
-  manager.workspaceElement = id => strips.get(id);
+  manager.workspaceElement = (id) => strips.get(id);
   manager.getActiveWorkspaceFromCache = () => spaces[1];
   manager._organizeWorkspaceStripLocations = () => {};
   manager.updateTabsContainers = () => {};
   manager.updateWorkspacesChangeContextMenu = () => {};
-  return { manager, browser, spaces, strips, scrollbox, events, moves, flushes };
+  return {
+    manager,
+    browser,
+    spaces,
+    strips,
+    scrollbox,
+    events,
+    moves,
+    flushes,
+  };
 }
 
 test("saving unchanged Space order avoids DOM moves while preserving metadata refresh", async () => {
@@ -105,7 +117,10 @@ test("saving unchanged Space order avoids DOM moves while preserving metadata re
 test("a real Space reorder still moves and publishes once", async () => {
   const s = managerSetup();
   await s.manager.propagateWorkspaces([...s.spaces].reverse());
-  assert.deepEqual(s.scrollbox.children.map(node => node.id), ["beta", "alpha"]);
+  assert.deepEqual(
+    s.scrollbox.children.map((node) => node.id),
+    ["beta", "alpha"],
+  );
   assert.deepEqual(s.moves, ["beta"]);
   assert.deepEqual(s.events, ["ZenWorkspacesUIUpdate"]);
 });
@@ -122,7 +137,9 @@ test("the empty tab flushes only after its Space or physical position changes", 
       this.firstChild = node;
     },
   };
-  Object.defineProperty(s.manager, "activeWorkspaceStrip", { value: container });
+  Object.defineProperty(s.manager, "activeWorkspaceStrip", {
+    value: container,
+  });
   s.manager._emptyTab = empty;
   s.browser.tabs = [empty];
   s.manager.makeSureEmptyTabIsFirst();
@@ -141,7 +158,7 @@ test("the empty tab flushes only after its Space or physical position changes", 
 
 test("all-Spaces tab enumeration preserves active-first session order, folders and Glance children", () => {
   const s = managerSetup();
-  const makeTab = id =>
+  const makeTab = (id) =>
     Object.assign(element(id), {
       kind: "tab",
       querySelector() {
@@ -162,13 +179,10 @@ test("all-Spaces tab enumeration preserves active-first session order, folders a
   ];
   s.strips.get("alpha").tabsContainer.children = [other];
   s.manager._hasInitializedTabsStrip = true;
-  assert.deepEqual(Array.from(s.manager.allStoredTabs, tab => tab.id), [
-    "pin",
-    "parent",
-    "glance",
-    "grouped",
-    "other",
-  ]);
+  assert.deepEqual(
+    Array.from(s.manager.allStoredTabs, (tab) => tab.id),
+    ["pin", "parent", "glance", "grouped", "other"],
+  );
 });
 
 function creationSetup() {
@@ -202,22 +216,22 @@ function creationSetup() {
   const workspace = { uuid: "new-space" };
   const commands = new Map();
   let finishSave;
-  const saving = new Promise(resolve => {
+  const saving = new Promise((resolve) => {
     finishSave = resolve;
   });
   const manager = {
     shouldShowContainers: false,
     getActiveWorkspace: () => workspace,
-    addChangeListeners: fn => listeners.add(fn),
-    removeChangeListeners: fn => listeners.delete(fn),
+    addChangeListeners: (fn) => listeners.add(fn),
+    removeChangeListeners: (fn) => listeners.delete(fn),
     async saveWorkspace(value) {
       saves.push(value);
       // A change notification can be in flight while the confirmed form is
       // still mounted, before the save and its closing animation complete.
-      await Promise.all([...listeners].map(fn => fn()));
+      await Promise.all([...listeners].map((fn) => fn()));
       await saving;
     },
-    removeWorkspace: id => removed.push(id),
+    removeWorkspace: (id) => removed.push(id),
     _organizeWorkspaceStripLocations() {},
     updateTabsContainers() {},
     resetEssentialsPosition() {},
@@ -232,7 +246,7 @@ function creationSetup() {
     },
     ChromeUtils: {
       defineLazyGetter() {},
-      defineESModuleGetters: lazy => {
+      defineESModuleGetters: (lazy) => {
         lazy.ZenLibrary = { close() {} };
       },
     },

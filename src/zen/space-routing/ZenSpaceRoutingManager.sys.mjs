@@ -61,7 +61,7 @@ class nsZenSpaceRoutingManager {
       .getElementById("tabContextMenu")
       .addEventListener(
         "popupshowing",
-        this.#updateTabCloseCountState.bind(this)
+        this.#updateTabCloseCountState.bind(this),
       );
   }
 
@@ -75,7 +75,7 @@ class nsZenSpaceRoutingManager {
     const window = event.target.documentGlobal;
     window.document.l10n.setArgs(
       window.document.getElementById("context_zen-add-domain-to-routing"),
-      { tabCount: window.gBrowser.selectedTabs.length }
+      { tabCount: window.gBrowser.selectedTabs.length },
     );
   }
 
@@ -172,7 +172,7 @@ class nsZenSpaceRoutingManager {
         win.gZenWorkspaces.getWorkspaceFromId(targetRoute) ??
         win.gZenWorkspaces
           .getWorkspaces(true)
-          .find(space => space.uuid === targetRoute);
+          .find((space) => space.uuid === targetRoute);
       return workspace?.containerTabId ?? null;
     } catch (err) {
       console.error("[ZenSpaceRouting]: Error routing the startup URI:", err);
@@ -279,7 +279,7 @@ class nsZenSpaceRoutingManager {
     return !!this.getRedirectTargetWorkspaceId(
       uriString,
       currentWorkspaceId,
-      win
+      win,
     );
   }
 
@@ -359,7 +359,7 @@ class nsZenSpaceRoutingManager {
     } catch (err) {
       console.error(
         "[ZenSpaceRouting]: Error picking a window for an external URI:",
-        err
+        err,
       );
     }
 
@@ -567,8 +567,8 @@ class nsZenSpaceRoutingManager {
 
   findMatchingRoute(uriString) {
     return (
-      this.getAllRoutes().find(route =>
-        this.isRouteMatching(uriString, route)
+      this.getAllRoutes().find((route) =>
+        this.isRouteMatching(uriString, route),
       ) ?? null
     );
   }
@@ -586,17 +586,17 @@ class nsZenSpaceRoutingManager {
   async resolveExternalURI(
     uriString,
     win,
-    { signal, allowLittleWindow = true } = {}
+    { signal, allowLittleWindow = true } = {},
   ) {
     await this.ready;
     const workspaces = win.gZenWorkspaces;
     const spaces = workspaces?.getWorkspaces() || [];
-    const destinationFor = route => {
+    const destinationFor = (route) => {
       const opensLittleWindow = route === LITTLE_WINDOW_ROUTE;
       const spaceId = fallbackSpace(
         workspaces.getWorkspaces(),
         opensLittleWindow ? FIRST_SPACE_ROUTE : route,
-        workspaces.activeWorkspace
+        workspaces.activeWorkspace,
       );
       return opensLittleWindow && allowLittleWindow
         ? { spaceId, littleWindow: true }
@@ -624,7 +624,7 @@ class nsZenSpaceRoutingManager {
           MOST_RECENT_SPACE_ROUTE,
           LITTLE_WINDOW_ROUTE,
         ].includes(rule.openIn) ||
-        spaces.some(space => space.uuid === rule.openIn)
+        spaces.some((space) => space.uuid === rule.openIn)
           ? rule.openIn
           : this.getDefaultExternalRoute();
       return {
@@ -635,7 +635,7 @@ class nsZenSpaceRoutingManager {
     }
     const revision = this.#revision;
     const identity = JSON.stringify(
-      spaces.map(space => [space.uuid, space.name, space.containerTabId])
+      spaces.map((space) => [space.uuid, space.name, space.containerTabId]),
     );
     const result = await lazy.gZenSpaceRoutingAI.classify(uriString, spaces, {
       signal,
@@ -646,7 +646,7 @@ class nsZenSpaceRoutingManager {
         JSON.stringify(
           workspaces
             .getWorkspaces()
-            .map(space => [space.uuid, space.name, space.containerTabId])
+            .map((space) => [space.uuid, space.name, space.containerTabId]),
         )
     ) {
       return { reason: "settings-changed", ...fallback() };
@@ -672,7 +672,7 @@ class nsZenSpaceRoutingManager {
     windowOrPromise,
     openInWindow,
     workspaceMatch,
-    { allowLittleWindow = false, triggeringPrincipal } = {}
+    { allowLittleWindow = false, triggeringPrincipal } = {},
   ) {
     let win;
     let opened = false;
@@ -706,7 +706,7 @@ class nsZenSpaceRoutingManager {
       // Chrome may still be loading. Readiness has its own bounded wait.
       await new Promise((resolve, reject) => {
         let timer;
-        const finish = error => {
+        const finish = (error) => {
           clearTimeout(timer);
           error ? reject(error) : resolve();
         };
@@ -760,7 +760,7 @@ class nsZenSpaceRoutingManager {
 
   moveRoute(id, offset) {
     const routes = this.#file.data.routes;
-    const index = routes.findIndex(route => route.id === id);
+    const index = routes.findIndex((route) => route.id === id);
     const target = index + offset;
     if (
       index < 0 ||
@@ -818,7 +818,7 @@ class nsZenSpaceRoutingManager {
           console.error(
             "[ZenSpaceRouting] Failed to resolve regular expression:",
             unmodifiedReference,
-            e
+            e,
           );
         }
         break;
@@ -891,7 +891,7 @@ class nsZenSpaceRoutingManager {
    * @returns {object|null} The route, or null if no route has the given id
    */
   getRoute(id) {
-    const idx = this.#file.data.routes.findIndex(r => r.id === id);
+    const idx = this.#file.data.routes.findIndex((r) => r.id === id);
     if (idx === -1) {
       return null;
     }
@@ -904,7 +904,7 @@ class nsZenSpaceRoutingManager {
    * @param {object} route - The updated route
    */
   updateRoute(route) {
-    const idx = this.#file.data.routes.findIndex(r => r.id === route.id);
+    const idx = this.#file.data.routes.findIndex((r) => r.id === route.id);
     if (idx === -1) {
       return;
     }
@@ -931,7 +931,7 @@ class nsZenSpaceRoutingManager {
    * @param {string} id - The given id
    */
   removeRoute(id) {
-    const objWithIdIndex = this.#file.data.routes.findIndex(r => r.id === id);
+    const objWithIdIndex = this.#file.data.routes.findIndex((r) => r.id === id);
     if (objWithIdIndex === -1) {
       return;
     }
@@ -995,7 +995,7 @@ class nsZenSpaceRoutingManager {
    */
   saveRoutes() {
     this.#file.data.routes = this.#file.data.routes.filter(
-      route => route.reference.trim() !== ""
+      (route) => route.reference.trim() !== "",
     );
     this.#writeToDisk();
   }

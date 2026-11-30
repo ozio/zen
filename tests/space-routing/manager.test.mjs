@@ -23,18 +23,22 @@ globalThis.PathUtils = {
 };
 globalThis.Services = { wm: { getMostRecentWindow: () => latest } };
 class ExternalStartupOptions {
-  hasKey(name) { return name === "fromExternal"; }
-  getPropertyAsBool() { return true; }
+  hasKey(name) {
+    return name === "fromExternal";
+  }
+  getPropertyAsBool() {
+    return true;
+  }
 }
 globalThis.Ci = { nsIPropertyBag2: ExternalStartupOptions };
-modules.PrivateBrowsingUtils = { isWindowPrivate: win => !!win.private };
+modules.PrivateBrowsingUtils = { isWindowPrivate: (win) => !!win.private };
 modules.BrowserWindowTracker = {
-  getOrderedWindows: () => windows.filter(win => !win.private),
+  getOrderedWindows: () => windows.filter((win) => !win.private),
 };
 modules.gZenSpaceRoutingAI = { classify: (...args) => classify(...args) };
 modules.ZenLittleWindow = {};
 globalThis.routingPolicy = policy;
-const asModule = text =>
+const asModule = (text) =>
   `data:text/javascript;base64,${Buffer.from(text).toString("base64")}`;
 const jsonFileModule = asModule(`export class JSONFile {
   constructor({dataPostProcessor}) { this.data = dataPostProcessor({}); }
@@ -42,22 +46,22 @@ const jsonFileModule = asModule(`export class JSONFile {
   saveSoon() {}
 }`);
 const policyModule = asModule(
-  "export const { fallbackSpace, matchURLMask } = globalThis.routingPolicy;"
+  "export const { fallbackSpace, matchURLMask } = globalThis.routingPolicy;",
 );
 const source = (
   await readFile(
     new URL(
       "../../src/zen/space-routing/ZenSpaceRoutingManager.sys.mjs",
-      import.meta.url
+      import.meta.url,
     ),
-    "utf8"
+    "utf8",
   )
 )
   .replace("resource://gre/modules/JSONFile.sys.mjs", jsonFileModule)
   .replace("resource://gre/modules/Timer.sys.mjs", "node:timers")
   .replace(
     "resource:///modules/zen/spacerouting/ZenSpaceRoutingPolicy.sys.mjs",
-    policyModule
+    policyModule,
   );
 const { nsZenSpaceRoutingManager: Manager } = await import(
   asModule(source + "\nexport { nsZenSpaceRoutingManager };")
@@ -78,10 +82,13 @@ function setup() {
     workspaceEnabled: true,
     activeWorkspace: "first",
     getWorkspaces: () => spaces,
-    getWorkspaceFromId: id => spaces.find(space => space.uuid === id),
-    resolveWorkspaceFromCLIString: value => spaces.find(space =>
-      space.uuid === value || space.name.toLowerCase() === value.toLowerCase()
-    ) ?? null,
+    getWorkspaceFromId: (id) => spaces.find((space) => space.uuid === id),
+    resolveWorkspaceFromCLIString: (value) =>
+      spaces.find(
+        (space) =>
+          space.uuid === value ||
+          space.name.toLowerCase() === value.toLowerCase(),
+      ) ?? null,
     lastSelectedWorkspaceTabs: {},
     moveTabToWorkspace() {},
     async changeWorkspace() {},
@@ -107,7 +114,7 @@ test("Little Window fallback preserves the principal and yields to a Space decis
   const little = [];
   const regular = [];
   modules.ZenLittleWindow = {
-    open: options => (little.push(options), {}),
+    open: (options) => (little.push(options), {}),
   };
   manager.setDefaultExternalRoute("little-window");
   const options = { allowLittleWindow: true, triggeringPrincipal: principal };
@@ -115,16 +122,18 @@ test("Little Window fallback preserves the principal and yields to a Space decis
     assert.equal(target, win);
     assert.ok(routed);
     regular.push(
-      manager.onBeforeAddTab(uri.spec, { fromExternal: true }, win).targetRoute
+      manager.onBeforeAddTab(uri.spec, { fromExternal: true }, win).targetRoute,
     );
   };
   await manager.openExternalURI(uri, win, openRegular, undefined, options);
-  assert.deepEqual(little, [{
-    openerWindow: win,
-    url: uri.spec,
-    triggeringPrincipal: principal,
-    fromAnotherApplication: true,
-  }]);
+  assert.deepEqual(little, [
+    {
+      openerWindow: win,
+      url: uri.spec,
+      triggeringPrincipal: principal,
+      fromAnotherApplication: true,
+    },
+  ]);
   assert.deepEqual(regular, []);
 
   classify = async () => ({ reason: "jev", spaceId: "work" });
@@ -145,12 +154,15 @@ test("Background opens and Little Window refusal fall back to a regular Space on
   modules.ZenLittleWindow = { open: () => (++little, null) };
   manager.setDefaultExternalRoute("little-window");
   const uri = { spec: "https://example.com/background" };
-  const openRegular = () => regular.push(
-    manager.onBeforeAddTab(uri.spec, { fromExternal: true }, win).targetRoute
-  );
+  const openRegular = () =>
+    regular.push(
+      manager.onBeforeAddTab(uri.spec, { fromExternal: true }, win).targetRoute,
+    );
   await manager.openExternalURI(uri, win, openRegular);
   assert.equal(little, 0);
-  await manager.openExternalURI(uri, win, openRegular, undefined, { allowLittleWindow: true });
+  await manager.openExternalURI(uri, win, openRegular, undefined, {
+    allowLittleWindow: true,
+  });
   assert.equal(little, 1);
   assert.deepEqual(regular, ["first", "first"]);
 });
@@ -165,7 +177,7 @@ test("first match including explicit most-recent is final and never invokes Jev"
   assert.equal(
     (await manager.resolveExternalURI("https://github.com/Onigo/x", win))
       .spaceId,
-    "work"
+    "work",
   );
 });
 
@@ -201,7 +213,7 @@ test("AI failures and deleted explicit destinations use the configured fallback"
   rule(manager, "example.com", "deleted");
   assert.equal(
     (await manager.resolveExternalURI("https://example.com", win)).spaceId,
-    "work"
+    "work",
   );
 });
 
@@ -212,29 +224,29 @@ test("private windows and disabled Spaces never invoke Jev", async () => {
   win.private = true;
   assert.equal(
     (await manager.resolveExternalURI("https://example.com", win)).reason,
-    "excluded-window"
+    "excluded-window",
   );
   win.private = false;
   win.gZenWorkspaces.workspaceEnabled = false;
   assert.equal(
     (await manager.resolveExternalURI("https://example.com", win)).spaceId,
-    null
+    null,
   );
 });
 
 test("a removed or renamed space invalidates an in-flight decision", async () => {
   for (const mutation of [
-    spaces => spaces.pop(),
-    spaces => {
+    (spaces) => spaces.pop(),
+    (spaces) => {
       spaces[1].name = "Renamed";
     },
-    spaces => spaces.reverse(),
+    (spaces) => spaces.reverse(),
   ]) {
     const { manager, win, spaces } = setup();
     await manager.ready;
     let release;
     classify = () =>
-      new Promise(resolve => {
+      new Promise((resolve) => {
         release = resolve;
       });
     const result = manager.resolveExternalURI("https://example.com", win);
@@ -252,7 +264,7 @@ test("rule edits invalidate an in-flight classification", async () => {
   await manager.ready;
   let release;
   classify = () =>
-    new Promise(resolve => {
+    new Promise((resolve) => {
       release = resolve;
     });
   const result = manager.resolveExternalURI("https://example.com", win);
@@ -275,7 +287,7 @@ test("the same resolved destination supplies the initial tab container and is no
     const decision = manager.onBeforeAddTab(
       uri.spec,
       { fromExternal: true },
-      win
+      win,
     );
     assert.equal(decision.targetRoute, "work");
     assert.equal(decision.userContextId, 4);
@@ -283,7 +295,7 @@ test("the same resolved destination supplies the initial tab container and is no
   assert.equal(count, 1);
   assert.equal(
     manager.onBeforeAddTab(uri.spec, { fromExternal: true }, win).targetRoute,
-    "first"
+    "first",
   );
 });
 
@@ -305,13 +317,22 @@ test("explicit --space name or UUID wins over rules and Jev with the matching co
     rule(manager, "example.com", "first");
     classify = () => assert.fail("explicit destination must bypass Jev");
     let calls = 0;
-    await manager.openExternalURI({ spec: "https://example.com" }, win, (target, routed) => {
-      calls++;
-      assert.equal(routed, true);
-      const before = manager.onBeforeAddTab("https://example.com", { fromExternal: true }, target);
-      assert.equal(before.targetRoute, "work");
-      assert.equal(before.userContextId, 4);
-    }, destination);
+    await manager.openExternalURI(
+      { spec: "https://example.com" },
+      win,
+      (target, routed) => {
+        calls++;
+        assert.equal(routed, true);
+        const before = manager.onBeforeAddTab(
+          "https://example.com",
+          { fromExternal: true },
+          target,
+        );
+        assert.equal(before.targetRoute, "work");
+        assert.equal(before.userContextId, 4);
+      },
+      destination,
+    );
     assert.equal(calls, 1);
   }
 });
@@ -321,17 +342,29 @@ test("cold --space resolution waits for restored Spaces and unknown names retain
     const { manager, win } = setup();
     await manager.ready;
     win.gZenStartup.isReady = false;
-    win.gZenWorkspaces.resolveWorkspaceFromCLIString = value => {
+    win.gZenWorkspaces.resolveWorkspaceFromCLIString = (value) => {
       assert.ok(win.gZenStartup.isReady, "resolve only after startup");
       return value === "Work" ? { uuid: "work" } : null;
     };
     let calls = 0;
-    const pending = manager.openExternalURI({ spec: "https://example.com" }, win, target => {
-      calls++;
-      const before = manager.onBeforeAddTab("https://example.com", { fromExternal: true }, target);
-      assert.equal(before.targetRoute, destination === "Work" ? "work" : "first");
-    }, destination);
-    await new Promise(resolve => setTimeout(resolve, 30));
+    const pending = manager.openExternalURI(
+      { spec: "https://example.com" },
+      win,
+      (target) => {
+        calls++;
+        const before = manager.onBeforeAddTab(
+          "https://example.com",
+          { fromExternal: true },
+          target,
+        );
+        assert.equal(
+          before.targetRoute,
+          destination === "Work" ? "work" : "first",
+        );
+      },
+      destination,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 30));
     assert.equal(calls, 0);
     win.gZenStartup.isReady = true;
     await pending;
@@ -359,16 +392,16 @@ test("independent external opens of an identical URL do not overwrite one anothe
   const { manager, win } = setup();
   await manager.ready;
   const releases = [];
-  classify = () => new Promise(resolve => releases.push(resolve));
+  classify = () => new Promise((resolve) => releases.push(resolve));
   const decisions = [];
   const open = () =>
-    manager.openExternalURI({ spec: "https://example.com" }, win, target => {
+    manager.openExternalURI({ spec: "https://example.com" }, win, (target) => {
       decisions.push(
         manager.onBeforeAddTab(
           "https://example.com",
           { fromExternal: true },
-          target
-        ).targetRoute
+          target,
+        ).targetRoute,
       );
     });
   const a = open(),
@@ -390,22 +423,22 @@ test("waits for cold startup and cancels when the source window closes", async (
   const pending = manager.openExternalURI(
     { spec: "https://example.com" },
     Promise.resolve(win),
-    () => calls++
+    () => calls++,
   );
-  await new Promise(resolve => setTimeout(resolve, 30));
+  await new Promise((resolve) => setTimeout(resolve, 30));
   assert.equal(calls, 0);
   win.gZenStartup.isReady = true;
   await pending;
   assert.equal(calls, 1);
   let release;
   classify = () =>
-    new Promise(resolve => {
+    new Promise((resolve) => {
       release = resolve;
     });
   const cancelled = manager.openExternalURI(
     { spec: "https://example.com" },
     win,
-    () => calls++
+    () => calls++,
   );
   for (let i = 0; i < 5; i++) {
     await Promise.resolve();
@@ -424,13 +457,13 @@ test("replacing the early blank document does not bypass cold startup readiness"
   const pending = manager.openExternalURI(
     { spec: "https://example.com" },
     win,
-    () => calls++
+    () => calls++,
   );
-  await new Promise(resolve => setTimeout(resolve, 30));
+  await new Promise((resolve) => setTimeout(resolve, 30));
   // Firefox replaces its early blank chrome document before browser.xhtml is
   // ready. That unload is not a closed browser window.
   win.dispatchEvent(new Event("unload"));
-  await new Promise(resolve => setTimeout(resolve, 30));
+  await new Promise((resolve) => setTimeout(resolve, 30));
   assert.equal(calls, 0, "The native open must still wait for browser startup");
   win.gZenStartup.isReady = true;
   await pending;
@@ -451,21 +484,20 @@ test("prefers a normal window already displaying the resolved Space", async () =
     manager.getWindowForExternalUri(
       { spec: "https://example.com" },
       win,
-      "work"
+      "work",
     ),
-    other
+    other,
   );
   other.private = true;
   assert.equal(
     manager.getWindowForExternalUri(
       { spec: "https://example.com" },
       win,
-      "work"
+      "work",
     ),
-    win
+    win,
   );
 });
-
 
 test("an explicit LittleZen rule wins before Jev without an enabled getter", async () => {
   const { manager, win } = setup();
@@ -475,34 +507,62 @@ test("an explicit LittleZen rule wins before Jev without an enabled getter", asy
   classify = () => assert.fail("The first matching LittleZen rule is final");
   const calls = [];
   const principal = {};
-  modules.ZenLittleWindow = { open: options => (calls.push(options), {}) };
+  modules.ZenLittleWindow = { open: (options) => (calls.push(options), {}) };
   const uri = { spec: "https://example.com/little" };
-  await manager.openExternalURI(uri, win, () => assert.fail("No regular tab"), undefined, {
-    allowLittleWindow: true, triggeringPrincipal: principal,
-  });
+  await manager.openExternalURI(
+    uri,
+    win,
+    () => assert.fail("No regular tab"),
+    undefined,
+    {
+      allowLittleWindow: true,
+      triggeringPrincipal: principal,
+    },
+  );
   assert.equal(calls.length, 1);
   assert.equal(calls[0].triggeringPrincipal, principal);
   assert.equal(calls[0].openerWindow, win);
   assert.equal(calls[0].url, uri.spec);
-  assert.equal(manager.getDefaultExternalRoute(), "first-space", "A rule does not change the fallback");
+  assert.equal(
+    manager.getDefaultExternalRoute(),
+    "first-space",
+    "A rule does not change the fallback",
+  );
 });
 
 test("a background LittleZen route falls back before loading and never switches Space", async () => {
   const { manager, win } = setup();
   await manager.ready;
   win.gZenWorkspaces.activeWorkspace = "work";
-  win.gZenWorkspaces.changeWorkspace = () => assert.fail("Background must not switch Spaces");
-  modules.ZenLittleWindow = { open: () => assert.fail("Background must not open a window") };
+  win.gZenWorkspaces.changeWorkspace = () =>
+    assert.fail("Background must not switch Spaces");
+  modules.ZenLittleWindow = {
+    open: () => assert.fail("Background must not open a window"),
+  };
   classify = () => assert.fail("Manual route bypasses Jev");
   rule(manager, "example.com", "little-window");
   const uri = { spec: "https://example.com/background" };
   const moved = [];
   win.gZenWorkspaces.moveTabToWorkspace = (_, id) => moved.push(id);
-  await manager.openExternalURI(uri, win, target => {
-    const before = manager.onBeforeAddTab(uri.spec, { fromExternal: true }, target);
+  await manager.openExternalURI(uri, win, (target) => {
+    const before = manager.onBeforeAddTab(
+      uri.spec,
+      { fromExternal: true },
+      target,
+    );
     assert.equal(before.targetRoute, "first");
-    assert.equal(before.userContextId, 0, "The first load has the fallback container");
-    manager.onAfterAddTab(uri.spec, { parentNode: {} }, { fromExternal: true, inBackground: true }, target, before);
+    assert.equal(
+      before.userContextId,
+      0,
+      "The first load has the fallback container",
+    );
+    manager.onAfterAddTab(
+      uri.spec,
+      { parentNode: {} },
+      { fromExternal: true, inBackground: true },
+      target,
+      before,
+    );
   });
   assert.deepEqual(moved, ["first"]);
 });
@@ -512,9 +572,19 @@ test("LittleZen throws after opening are not retried in a regular window", async
   await manager.ready;
   manager.setDefaultExternalRoute("little-window");
   let attempts = 0;
-  modules.ZenLittleWindow = { open() { attempts++; throw Error("Unknown native outcome"); } };
-  await manager.openExternalURI({ spec: "https://example.com" }, win,
-    () => assert.fail("The unknown outcome must not open twice"), undefined, { allowLittleWindow: true });
+  modules.ZenLittleWindow = {
+    open() {
+      attempts++;
+      throw Error("Unknown native outcome");
+    },
+  };
+  await manager.openExternalURI(
+    { spec: "https://example.com" },
+    win,
+    () => assert.fail("The unknown outcome must not open twice"),
+    undefined,
+    { allowLittleWindow: true },
+  );
   assert.equal(attempts, 1);
 });
 
@@ -523,9 +593,12 @@ test("inactive-desktop opener lookup only applies to explicit LittleZen routes a
   await manager.ready;
   const uri = { spec: "https://example.com" };
   let lookups = 0;
-  modules.BrowserWindowTracker.getTopWindow = options => {
+  modules.BrowserWindowTracker.getTopWindow = (options) => {
     lookups++;
-    assert.deepEqual(options, { private: false, allowFromInactiveWorkspace: true });
+    assert.deepEqual(options, {
+      private: false,
+      allowFromInactiveWorkspace: true,
+    });
     return win;
   };
   assert.equal(manager.getOpenerOnAnotherDesktop(uri), null);
