@@ -131,9 +131,11 @@ class ZenStartup {
       // disabled by default and does not require remote-agent launch flags.
       ChromeUtils.importESModule(
         "resource:///modules/zen/mcp/ZenMcpService.sys.mjs"
-      ).ZenMcpService.init().catch(() => {
-        console.error("Zen MCP initialization failed");
-      });
+      )
+        .ZenMcpService.init()
+        .catch(() => {
+          console.error("Zen MCP initialization failed");
+        });
 
       setTimeout(() => {
         // Wait for the natural PlacesToolbar rebuild before invalidating, so

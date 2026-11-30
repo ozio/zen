@@ -56,7 +56,7 @@ class ZenSettingsPref {
       case Services.prefs.PREF_BOOL:
         Services.prefs.setBoolPref(
           this.name,
-          value === true || value == "true",
+          value === true || value == "true"
         );
         break;
       case Services.prefs.PREF_INT:
@@ -216,18 +216,18 @@ class nsZenSettingsWindow {
 
   #initNavigation() {
     const list = document.getElementById("zen-settings-categories");
-    list.addEventListener("click", (event) => {
+    list.addEventListener("click", event => {
       const category = event.target.closest(".zen-settings-category");
       if (category) {
         this.showPane(category.dataset.pane);
       }
     });
-    list.addEventListener("keydown", (event) => {
+    list.addEventListener("keydown", event => {
       const offset = { ArrowDown: 1, ArrowUp: -1 }[event.key];
       if (!offset) {
         return;
       }
-      const categories = [...this.#categories].filter((c) => !c.hidden);
+      const categories = [...this.#categories].filter(c => !c.hidden);
       const index = categories.indexOf(document.activeElement);
       const next = categories[index + offset];
       if (next) {
@@ -262,7 +262,7 @@ class nsZenSettingsWindow {
     }
     document.l10n.setAttributes(
       document.getElementById("zen-settings-title"),
-      selected.querySelector("[data-l10n-id]").dataset.l10nId,
+      selected.querySelector("[data-l10n-id]").dataset.l10nId
     );
     document.documentElement.setAttribute("data-pane", pane);
     document.getElementById("zen-settings-panes").scrollTop = 0;
@@ -278,7 +278,7 @@ class nsZenSettingsWindow {
       const pref = new ZenSettingsPref(element);
       this.watchPrefs([pref.name], () => pref.render());
       element.addEventListener(pref.isToggle ? "toggle" : "command", () =>
-        pref.commit(),
+        pref.commit()
       );
     }
   }
@@ -299,9 +299,9 @@ class nsZenSettingsWindow {
     });
     nameToggles();
 
-    root.addEventListener("click", (event) => {
+    root.addEventListener("click", event => {
       const text = event.target.closest(
-        ".zen-settings-toggle-row > .zen-settings-row-text",
+        ".zen-settings-toggle-row > .zen-settings-row-text"
       );
       text?.parentElement.querySelector("moz-toggle").click();
     });
@@ -312,7 +312,7 @@ class nsZenSettingsWindow {
       this.watchPrefs([row.dataset.dependsOn], () => {
         const enabled = Services.prefs.getBoolPref(
           row.dataset.dependsOn,
-          false,
+          false
         );
         row.inert = !enabled;
       });
@@ -322,11 +322,11 @@ class nsZenSettingsWindow {
   async #initSharedLabels() {
     const elements = [...document.querySelectorAll("[data-label-from]")];
     const messages = await document.l10n.formatMessages(
-      elements.map((element) => ({ id: element.dataset.labelFrom })),
+      elements.map(element => ({ id: element.dataset.labelFrom }))
     );
     for (const [index, element] of elements.entries()) {
       element.textContent =
-        messages[index]?.attributes?.find((attr) => attr.name == "label")
+        messages[index]?.attributes?.find(attr => attr.name == "label")
           ?.value ?? "";
     }
   }
@@ -369,7 +369,7 @@ class nsZenSettingsWindow {
         cancelLabel,
         null,
         null,
-        {},
+        {}
       ) == 0
     );
   }
@@ -392,7 +392,7 @@ class nsZenSettingsWindow {
     window.openDialog(
       "chrome://browser/content/zen-components/windows/zen-about.xhtml",
       "",
-      features,
+      features
     );
   }
 
@@ -420,7 +420,7 @@ class nsZenSettingsWindow {
         window.close();
       };
       for (const button of document.querySelectorAll(
-        `[data-action="${action}"]`,
+        `[data-action="${action}"]`
       )) {
         button.toggleAttribute("data-opens-preferences", true);
       }
@@ -428,7 +428,7 @@ class nsZenSettingsWindow {
     for (const section of Object.values(this.sections)) {
       Object.assign(actions, section.actions);
     }
-    document.addEventListener("click", (event) => {
+    document.addEventListener("click", event => {
       const target = event.target.closest("[data-action]");
       actions[target?.dataset.action]?.();
     });

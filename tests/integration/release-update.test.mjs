@@ -78,6 +78,15 @@ function collectWindow() {
     DirtyWindows: { remove() {} },
   });
 }
+test("native SessionStore window IDs return null for an unregistered window", () => {
+  const getId = vm.runInNewContext(
+    `({ ${method(store, "getWindowId").replaceAll("#", "_")} }).getWindowId`,
+  );
+  const registered = {};
+  const host = { _windowIds: new Map([[registered, "native-window-id"]]) };
+  assert.equal(getId.call(host, registered), "native-window-id");
+  assert.equal(getId.call(host, {}), null);
+});
 function collectScenario({
   tabs,
   stored,

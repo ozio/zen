@@ -115,7 +115,7 @@ export class ZenLibrarySpaceRoutingSection extends ZenLibrarySearchSection {
     const controller = new lazy.ZenSpaceRoutingAISettings(
       document,
       window,
-      this,
+      this
     );
     this.#aiSettings = controller;
     try {
@@ -146,7 +146,7 @@ export class ZenLibrarySpaceRoutingSection extends ZenLibrarySearchSection {
    *   is no space of its own
    */
   #space(openIn) {
-    return this.#spaces.find((candidate) => candidate.uuid === openIn) ?? null;
+    return this.#spaces.find(candidate => candidate.uuid === openIn) ?? null;
   }
 
   /**
@@ -199,7 +199,7 @@ export class ZenLibrarySpaceRoutingSection extends ZenLibrarySearchSection {
     const menu = window.MozXULElement.parseXULToFragment(`
       <menupopup class="zen-library-routing-menu"/>
     `).firstElementChild;
-    menu.addEventListener("command", (event) => {
+    menu.addEventListener("command", event => {
       this.#pickerOnPick?.(event.target.dataset.value);
     });
     menu.addEventListener("popuphidden", () => {
@@ -225,7 +225,7 @@ export class ZenLibrarySpaceRoutingSection extends ZenLibrarySearchSection {
     recent.dataset.value = MOST_RECENT_SPACE;
     recent.setAttribute(
       "data-l10n-id",
-      "library-space-routing-most-recent-space",
+      "library-space-routing-most-recent-space"
     );
     recent.setAttribute("type", "radio");
     recent.setAttribute("name", "zen-library-routing-space");
@@ -433,7 +433,7 @@ export class ZenLibrarySpaceRoutingSection extends ZenLibrarySearchSection {
           <h3 data-l10n-id="library-space-routing-when-the-link"></h3>
           <div class="zen-library-routing-match-types">
             ${MATCH_TYPES.map(
-              (type) => html`
+              type => html`
                 <button
                   class="zen-library-filter-chip"
                   ?active=${draft.matchType === type.id}
@@ -442,7 +442,7 @@ export class ZenLibrarySpaceRoutingSection extends ZenLibrarySearchSection {
                     this.draft = { ...draft, matchType: type.id };
                   }}
                 ></button>
-              `,
+              `
             )}
           </div>
           <input
@@ -455,10 +455,10 @@ export class ZenLibrarySpaceRoutingSection extends ZenLibrarySearchSection {
                 : "zen-browser.app"
             }
             ?invalid=${!!draft.reference.trim() && !this.#draftIsValid}
-            @input=${(event) => {
+            @input=${event => {
               this.draft = { ...draft, reference: event.target.value };
             }}
-            @keydown=${(event) => {
+            @keydown=${event => {
               if (event.key === "Enter") {
                 this.#saveDraft();
               }
@@ -467,7 +467,7 @@ export class ZenLibrarySpaceRoutingSection extends ZenLibrarySearchSection {
         </div>
         <div class="zen-library-filter-group">
           <h3 data-l10n-id="library-space-routing-open-it-in"></h3>
-          ${this.#renderSpacePicker(draft.openIn, (value) => {
+          ${this.#renderSpacePicker(draft.openIn, value => {
             this.draft = { ...draft, openIn: value };
           })}
         </div>
@@ -500,7 +500,7 @@ export class ZenLibrarySpaceRoutingSection extends ZenLibrarySearchSection {
   #renderSpacePicker(value, onPick) {
     const spaces = this.#spaces;
     let picked = MOST_RECENT_SPACE;
-    if (value === FIRST_SPACE || spaces.some((space) => space.uuid === value)) {
+    if (value === FIRST_SPACE || spaces.some(space => space.uuid === value)) {
       picked = value;
     } else if (value === LITTLE_WINDOW) {
       picked = LITTLE_WINDOW;
@@ -515,7 +515,7 @@ export class ZenLibrarySpaceRoutingSection extends ZenLibrarySearchSection {
       <button
         class="zen-library-routing-select"
         value=${picked}
-        @click=${(event) => this.#openPicker(event, picked, onPick)}
+        @click=${event => this.#openPicker(event, picked, onPick)}
       >
         ${this.#renderDestinationIcon(picked)}
         ${
@@ -544,9 +544,9 @@ export class ZenLibrarySpaceRoutingSection extends ZenLibrarySearchSection {
       return this.routes;
     }
     return this.routes.filter(
-      (route) =>
+      route =>
         route.reference.toLowerCase().includes(query) ||
-        this.#spaceName(route.openIn).toLowerCase().includes(query),
+        this.#spaceName(route.openIn).toLowerCase().includes(query)
     );
   }
 
@@ -565,8 +565,8 @@ export class ZenLibrarySpaceRoutingSection extends ZenLibrarySearchSection {
         `
       : repeat(
           shown,
-          (route) => route.id,
-          (route) => this.#renderRoute(route),
+          route => route.id,
+          route => this.#renderRoute(route)
         );
     return html`${routes}${this.#renderAI()}`;
   }
@@ -666,7 +666,7 @@ export class ZenLibrarySpaceRoutingSection extends ZenLibrarySearchSection {
   }
 
   #renderRoute(route) {
-    const matchType = MATCH_TYPES.find((type) => type.id === route.matchType);
+    const matchType = MATCH_TYPES.find(type => type.id === route.matchType);
     const spaceName = this.#spaceName(route.openIn);
     return html`
       <div
@@ -711,12 +711,12 @@ export class ZenLibrarySpaceRoutingSection extends ZenLibrarySearchSection {
         </div>
         <div class="zen-library-row-actions">
           ${[-1, 1].map(
-            (offset) => html`
+            offset => html`
               <button
                 class=${offset < 0 ? "sr-move-up" : "sr-move-down"}
                 data-l10n-id=${offset < 0 ? "zen-space-routing-move-up" : "zen-space-routing-move-down"}
                 ?disabled=${this.routes.indexOf(route) + offset < 0 || this.routes.indexOf(route) + offset >= this.routes.length}
-                @click=${(event) => {
+                @click=${event => {
                   event.stopPropagation();
                   if (
                     lazy.gZenSpaceRoutingManager.moveRoute(route.id, offset)
@@ -726,12 +726,12 @@ export class ZenLibrarySpaceRoutingSection extends ZenLibrarySearchSection {
                   }
                 }}
               ></button>
-            `,
+            `
           )}
           <toolbarbutton
             class="toolbarbutton-1"
             data-l10n-id="library-space-routing-remove-button"
-            @click=${(event) => {
+            @click=${event => {
               event.stopPropagation();
               this.#removeRoute(route);
             }}
@@ -753,7 +753,7 @@ export class ZenLibrarySpaceRoutingSection extends ZenLibrarySearchSection {
         <h3 data-l10n-id="library-space-routing-external-links"></h3>
         ${this.#renderSpacePicker(
           lazy.gZenSpaceRoutingManager.getDefaultExternalRoute(),
-          (value) => this.#setDefaultExternal(value),
+          value => this.#setDefaultExternal(value)
         )}
       </div>
     `;
@@ -762,5 +762,5 @@ export class ZenLibrarySpaceRoutingSection extends ZenLibrarySearchSection {
 
 customElements.define(
   "zen-library-space-routing-section",
-  ZenLibrarySpaceRoutingSection,
+  ZenLibrarySpaceRoutingSection
 );

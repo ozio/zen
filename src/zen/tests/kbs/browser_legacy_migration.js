@@ -7,7 +7,7 @@ const LEGACY_PATH = ZenKeyboardShortcuts.legacyFilePath;
 
 function legacyEntry(
   id,
-  { key = "", keycode = "", modifiers = {}, group = "other", internal = false },
+  { key = "", keycode = "", modifiers = {}, group = "other", internal = false }
 ) {
   return {
     id,
@@ -76,24 +76,24 @@ add_task(async function test_customizations_move_to_customkeys() {
   Assert.deepEqual(
     CustomKeys.getDefaultKey("key_gotoHistory"),
     { modifiers: isMac ? "accel,shift" : "accel", key: "H" },
-    "Customized Firefox key is marked as customized",
+    "Customized Firefox key is marked as customized"
   );
   const history = document.getElementById("key_gotoHistory");
   is(history.getAttribute("key"), UNUSED_KEY, "Customized key is applied");
   is(
     history.getAttribute("modifiers"),
     UNUSED_MODIFIERS,
-    "Customized modifiers are applied",
+    "Customized modifiers are applied"
   );
 
   Assert.deepEqual(
     CustomKeys.getDefaultKey("zen-split-view-grid"),
     { modifiers: "accel,alt", key: "G" },
-    "Cleared Zen key is marked as customized",
+    "Cleared Zen key is marked as customized"
   );
   ok(
     isUnassigned(document.getElementById("zen-split-view-grid")),
-    "Cleared Zen key has no binding",
+    "Cleared Zen key has no binding"
   );
 
   for (const id of [
@@ -107,20 +107,20 @@ add_task(async function test_customizations_move_to_customkeys() {
   is(
     document.getElementById("key_undo").getAttribute("key"),
     "Z",
-    "Internal key is untouched",
+    "Internal key is untouched"
   );
 
   ok(!(await IOUtils.exists(LEGACY_PATH)), "Legacy file is removed");
   ok(
     !Services.prefs.prefHasUserValue(LEGACY_VERSION_PREF),
-    "Legacy version pref is cleared",
+    "Legacy version pref is cleared"
   );
 
   await ZenKeyboardShortcuts.migrateLegacyShortcuts(window);
   is(
     history.getAttribute("key"),
     UNUSED_KEY,
-    "Running again without a file changes nothing",
+    "Running again without a file changes nothing"
   );
 
   CustomKeys.resetAll();
@@ -157,7 +157,7 @@ add_task(async function test_unreadable_file_is_dropped() {
   ok(!(await IOUtils.exists(LEGACY_PATH)), "Unreadable file is removed");
   ok(
     !Services.prefs.prefHasUserValue(LEGACY_VERSION_PREF),
-    "Legacy version pref is cleared",
+    "Legacy version pref is cleared"
   );
 });
 
@@ -182,7 +182,7 @@ add_task(async function test_devtools_keys_wait_for_their_keyset() {
       legacyEntry("key_inspector", {
         key: inspectorDefault.key.toLowerCase(),
         modifiers: Object.fromEntries(
-          inspectorDefault.modifiers.split(",").map((m) => [m, true]),
+          inspectorDefault.modifiers.split(",").map(m => [m, true])
         ),
         group: "devTools",
       }),
@@ -196,29 +196,29 @@ add_task(async function test_devtools_keys_wait_for_their_keyset() {
     await ZenKeyboardShortcuts.migrateLegacyShortcuts(window);
     ok(
       await IOUtils.exists(LEGACY_PATH),
-      "Legacy file waits for the DevTools keys",
+      "Legacy file waits for the DevTools keys"
     );
 
     parent.append(keyset);
     await TestUtils.waitForCondition(
       async () => !(await IOUtils.exists(LEGACY_PATH)),
-      "Legacy file is removed once the DevTools keys are applied",
+      "Legacy file is removed once the DevTools keys are applied"
     );
 
     is(
       CustomKeys.getDefaultKey("key_inspector"),
       null,
-      "DevTools key at its default is not customized",
+      "DevTools key at its default is not customized"
     );
     is(
       inspector.getAttribute("key"),
       inspectorDefault.key,
-      "DevTools key keeps its default",
+      "DevTools key keeps its default"
     );
     Assert.deepEqual(
       CustomKeys.getDefaultKey("key_webconsole"),
       webconsoleDefault,
-      "Changed DevTools key is customized",
+      "Changed DevTools key is customized"
     );
     is(webconsole.getAttribute("key"), "J", "Changed DevTools key is applied");
   } finally {
@@ -252,7 +252,7 @@ add_task(async function test_legacy_migration_preserves_system_assignment() {
     is(
       key.getAttribute("data-builtin-key"),
       "K",
-      "Browser default is preserved",
+      "Browser default is preserved"
     );
 
     await writeLegacy([
@@ -262,36 +262,36 @@ add_task(async function test_legacy_migration_preserves_system_assignment() {
     Assert.deepEqual(
       CustomKeys.getDefaultKey(id),
       { modifiers: "accel", key: "K" },
-      "A genuine legacy customization remembers the browser default",
+      "A genuine legacy customization remembers the browser default"
     );
     is(key.getAttribute("key"), "Y", "Migration leaves the system key active");
     is(
       key.getAttribute("modifiers"),
       "accel,shift",
-      "System modifiers survive",
+      "System modifiers survive"
     );
     is(
       key.getAttribute("data-builtin-key"),
       "Z",
-      "Customization is stored below the system layer",
+      "Customization is stored below the system layer"
     );
 
     CustomKeys.setZenConflict(id, "website");
     is(
       key.getAttribute("zen-website-conflict"),
       "website",
-      "Conflict policy stays visible to native commands",
+      "Conflict policy stays visible to native commands"
     );
     ok(
       !key.hasAttribute("data-builtin-zen-website-conflict"),
-      "Conflict policy is independent of system key assignments",
+      "Conflict policy is independent of system key assignments"
     );
 
     CustomKeys.resetKey(id);
     is(
       key.getAttribute("data-builtin-key"),
       "K",
-      "Reset restores the browser default",
+      "Reset restores the browser default"
     );
     is(key.getAttribute("key"), "Y", "Reset preserves the system key");
   } finally {
