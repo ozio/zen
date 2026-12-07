@@ -106,7 +106,11 @@ test("external LittleZen preserves its principal/container and marks native exte
   assert.equal(win._zenStartupSyncFlag, "unsynced");
   assert.equal(win._zenReturnsToPreviousApplication, true);
   assert.equal(options.args.values[1].fromExternal, true);
-  assert.equal(calls.length, 1, "External startup no longer creates a stand-in window");
+  assert.equal(
+    calls.length,
+    1,
+    "External startup no longer creates a stand-in window",
+  );
 });
 
 test("pointer positioning is clamped to the display and converted into the opener's CSS pixels", () => {
@@ -195,13 +199,18 @@ for (const userContextId of [7, 8]) {
     modules.ZenWindowSync.firstSyncedWindow = target;
     const little = {
       document: {
-        documentElement: { hasAttribute: name => name === "zen-little-window" },
+        documentElement: {
+          hasAttribute: (name) => name === "zen-little-window",
+        },
       },
       gBrowser: { selectedTab: tab, tabs: [tab] },
       close: () => calls.push("close source"),
     };
     assert.equal(await service.openInSpace(little), target);
-    assert.equal(attributes.has("zenDefaultUserContextId"), userContextId === 7);
+    assert.equal(
+      attributes.has("zenDefaultUserContextId"),
+      userContextId === 7,
+    );
     assert.deepEqual(calls, ["target", "close source"]);
     assert.equal(little._zenReturnsToPreviousApplication, false);
   });

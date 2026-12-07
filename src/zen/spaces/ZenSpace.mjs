@@ -145,6 +145,8 @@ export class nsZenWorkspace extends MozXULElement {
     if (this.delayConnectedCallback()) {
       return;
     }
+    // An inactive Space may be mounted without ever receiving active=false.
+    this.inert = !this.active;
     if (this.#hasConnected) {
       if (!this.#scrollToTabListeners) {
         this.#setupScrollToSelectedTab();
@@ -339,6 +341,7 @@ export class nsZenWorkspace extends MozXULElement {
 
   set active(value) {
     value = !!value;
+    this.inert = !value;
     if (this.active === value) {
       return;
     }
@@ -347,7 +350,6 @@ export class nsZenWorkspace extends MozXULElement {
     } else {
       this.removeAttribute("active");
     }
-    this.inert = !value;
     this.#updateOverflow();
   }
 

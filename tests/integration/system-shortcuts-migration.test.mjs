@@ -72,7 +72,11 @@ function harness(assigned = true) {
         },
       },
     });
-    legacy.shortcuts.push({ id: legacyId, key: imported, modifiers: { Meta: true } });
+    legacy.shortcuts.push({
+      id: legacyId,
+      key: imported,
+      modifiers: { Meta: true },
+    });
     if (existing) defaults.set(id, { modifiers: "accel", key: builtin });
     return attrs;
   };

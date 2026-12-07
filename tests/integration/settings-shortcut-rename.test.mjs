@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
@@ -25,8 +32,16 @@ if (existsSync(imported)) {
     writeFileSync(file, readFileSync(join(pristine, relative)));
     const result = spawnSync("git", ["apply", "--"], {
       cwd: scratch,
-      env: { ...process.env, GIT_CEILING_DIRECTORIES: join(root, ".zen-local") },
-      input: readFileSync(join(root, "src/browser/components/customkeys/CustomKeys-sys-mjs.patch")),
+      env: {
+        ...process.env,
+        GIT_CEILING_DIRECTORIES: join(root, ".zen-local"),
+      },
+      input: readFileSync(
+        join(
+          root,
+          "src/browser/components/customkeys/CustomKeys-sys-mjs.patch",
+        ),
+      ),
     });
     assert.equal(result.status, 0, result.stderr?.toString());
     source = readFileSync(file, "utf8");
@@ -34,17 +49,37 @@ if (existsSync(imported)) {
     rmSync(scratch, { recursive: true, force: true });
   }
 }
-source = source.replace(/^import .*;$/gm, "").replace("export const CustomKeys", "const CustomKeys");
+source = source
+  .replace(/^import .*;$/gm, "")
+  .replace("export const CustomKeys", "const CustomKeys");
 
 function setup(data, { current = true, systemAssigned = false } = {}) {
-  const config = { data: structuredClone(data), saves: 0, load: async () => {}, saveSoon() { this.saves++; } };
+  const config = {
+    data: structuredClone(data),
+    saves: 0,
+    load: async () => {},
+    saveSoon() {
+      this.saves++;
+    },
+  };
   const key = {
     tagName: "key",
-    attrs: new Map([["key", ","], ["modifiers", "accel"]]),
-    getAttribute(name) { return this.attrs.get(name) ?? ""; },
-    setAttribute(name, value) { this.attrs.set(name, value); },
-    removeAttribute(name) { this.attrs.delete(name); },
-    hasAttribute(name) { return this.attrs.has(name); },
+    attrs: new Map([
+      ["key", ","],
+      ["modifiers", "accel"],
+    ]),
+    getAttribute(name) {
+      return this.attrs.get(name) ?? "";
+    },
+    setAttribute(name, value) {
+      this.attrs.set(name, value);
+    },
+    removeAttribute(name) {
+      this.attrs.delete(name);
+    },
+    hasAttribute(name) {
+      return this.attrs.has(name);
+    },
   };
   if (systemAssigned) {
     key.attrs.set("data-has-system-shortcut", "true");
@@ -55,25 +90,43 @@ function setup(data, { current = true, systemAssigned = false } = {}) {
   }
   const window = {
     closed: false,
-    MutationObserver: class { observe() {} },
+    MutationObserver: class {
+      observe() {}
+    },
     document: {
-      getElementById: id => id === (current ? "key_preferences" : "key_preferencesCmdMac") ? key : null,
+      getElementById: (id) =>
+        id === (current ? "key_preferences" : "key_preferencesCmdMac")
+          ? key
+          : null,
       getElementsByTagName: () => [],
     },
   };
   const context = vm.createContext({
-    JSONFile: class { constructor() { return config; } },
+    JSONFile: class {
+      constructor() {
+        return config;
+      }
+    },
     PathUtils: { join, profileDir: "synthetic-profile" },
-    ChromeUtils: { defineESModuleGetters: lazy => {
-      lazy.ZenKeyboardShortcuts = { migrateLegacyShortcuts: async () => {} };
-    } },
+    ChromeUtils: {
+      defineESModuleGetters: (lazy) => {
+        lazy.ZenKeyboardShortcuts = { migrateLegacyShortcuts: async () => {} };
+      },
+    },
   });
-  vm.runInContext(source + "\nglobalThis.applyWindow = applyToNewWindow;", context);
+  vm.runInContext(
+    source + "\nglobalThis.applyWindow = applyToNewWindow;",
+    context,
+  );
   return { config, key, window, apply: () => context.applyWindow(window) };
 }
 
 test("renamed Settings key retains the full custom binding and website policy", async () => {
-  const binding = { key: "P", modifiers: "accel,shift", "zen-website-conflict": "website" };
+  const binding = {
+    key: "P",
+    modifiers: "accel,shift",
+    "zen-website-conflict": "website",
+  };
   const s = setup({ key_preferencesCmdMac: binding });
   await s.apply();
   assert.deepEqual(s.config.data.key_preferences, binding);
@@ -92,7 +145,10 @@ test("an explicitly disabled Settings key remains disabled after the rename", as
 
 test("a current-ID customization wins over the old-ID record", async () => {
   const current = { keycode: "VK_F7", modifiers: "accel" };
-  const s = setup({ key_preferencesCmdMac: { key: "P" }, key_preferences: current });
+  const s = setup({
+    key_preferencesCmdMac: { key: "P" },
+    key_preferences: current,
+  });
   await s.apply();
   assert.deepEqual(s.config.data.key_preferences, current);
   assert.equal(s.key.attrs.get("keycode"), "VK_F7");
@@ -100,7 +156,16 @@ test("a current-ID customization wins over the old-ID record", async () => {
 });
 
 test("system menu assignment stays effective while the renamed customization updates its builtin layer", async () => {
-  const s = setup({ key_preferencesCmdMac: { key: "P", modifiers: "accel,shift", "zen-website-conflict": "website" } }, { systemAssigned: true });
+  const s = setup(
+    {
+      key_preferencesCmdMac: {
+        key: "P",
+        modifiers: "accel,shift",
+        "zen-website-conflict": "website",
+      },
+    },
+    { systemAssigned: true },
+  );
   await s.apply();
   assert.equal(s.key.attrs.get("key"), "S");
   assert.equal(s.key.attrs.get("modifiers"), "accel,alt");
