@@ -405,6 +405,7 @@ class nsZenSettingsWindow {
       "open-search-adapters": "paneSearch",
       "open-more-settings": "paneGeneral",
       "open-privacy-settings": "panePrivacy",
+      "open-search-settings": "paneSearch",
       "open-passwords-settings": "panePasswordsAutofill",
       "open-permissions-settings": "panePermissionsData",
       "open-accessibility-settings": "paneAccessibility",

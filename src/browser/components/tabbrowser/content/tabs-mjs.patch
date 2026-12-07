@@ -21,7 +21,7 @@ diff --git a/browser/components/tabbrowser/content/tabs.mjs b/browser/components
      this.tooltip = "tabbrowser-tab-tooltip";
 
 -    this.tabDragAndDrop = new window.TabDragAndDrop(this);
-+      this.tabDragAndDrop = new window.ZenDragAndDrop(this);
++    this.tabDragAndDrop = new window.ZenDragAndDrop(this);
      this.tabDragAndDrop.init();
    }
 
@@ -220,7 +220,17 @@ diff --git a/browser/components/tabbrowser/content/tabs.mjs b/browser/components
      }
 
      /** @type {Element} */ (node).before(tab);
-@@ -1303,7 +1346,7 @@
+@@ -1280,6 +1323,9 @@
+   // potentially interrupt keyboard tab switching when sharing the
+   // window or screen.
+   _selectNewTab(aNewTab, aFallbackDir, aWrap) {
++    if (gZenWorkspaces.shouldBlockTabSelection(aNewTab)) {
++      return;
++    }
+     if (!gSharedTabWarning.willShowSharedTabWarning(aNewTab)) {
+       super._selectNewTab(aNewTab, aFallbackDir, aWrap);
+     }
+@@ -1303,7 +1349,7 @@
          // There are separate "new tab" buttons for horizontal tabs toolbar, vertical tabs and
          // for when the tab strip is overflowed (which is shared by vertical and horizontal tabs);
          // Attach the long click popup to all of them.
@@ -229,7 +239,7 @@ diff --git a/browser/components/tabbrowser/content/tabs.mjs b/browser/components
          const newTab2 = this.newTabButton;
          const newTabVertical = document.getElementById(
            "vertical-tabs-newtab-button"
-@@ -1418,7 +1461,10 @@
+@@ -1418,7 +1464,10 @@
        return;
      }
      let selectedTab = /** @type {MozTabbrowserTab} */ (this.selectedItem);
@@ -240,7 +250,7 @@ diff --git a/browser/components/tabbrowser/content/tabs.mjs b/browser/components
    }
 
    /**
-@@ -1555,7 +1601,7 @@
+@@ -1555,7 +1604,7 @@
    }
 
    _notifyBackgroundTab(aTab) {

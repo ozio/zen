@@ -174,6 +174,7 @@ function setup({
       },
       defineESModuleGetters(target) {
         target.ZenLibrary = library;
+        target.ZenSpaceLock = { updateWindow() {}, isLocked: () => false };
       },
     },
     Services: {

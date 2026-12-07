@@ -80,7 +80,7 @@ function setup({ preferUnsynced = false } = {}) {
   return { service: context.service, modules, Services, calls };
 }
 
-test("external LittleZen preserves its initial principal/container and requests the native stand-in behavior", () => {
+test("external LittleZen preserves its principal/container and marks native external startup", () => {
   const { service, calls } = setup();
   const principal = {};
   const openerWindow = {
@@ -105,7 +105,8 @@ test("external LittleZen preserves its initial principal/container and requests 
   assert.equal(win._zenStartupUnsyncedUserContextId, 7);
   assert.equal(win._zenStartupSyncFlag, "unsynced");
   assert.equal(win._zenReturnsToPreviousApplication, true);
-  assert.deepEqual(calls[1], ["keepBehind"]);
+  assert.equal(options.args.values[1].fromExternal, true);
+  assert.equal(calls.length, 1, "External startup no longer creates a stand-in window");
 });
 
 test("pointer positioning is clamped to the display and converted into the opener's CSS pixels", () => {
@@ -165,3 +166,43 @@ test("a failed tab adoption preserves the LittleZen window and never closes its 
   assert.equal(await service.openInSpace(little), null);
   assert.deepEqual(calls, ["focus source"]);
 });
+
+for (const userContextId of [7, 8]) {
+  test(`successful LittleZen adoption preserves Space-container identity for container ${userContextId}`, async () => {
+    const { service, modules } = setup();
+    const tab = { isConnected: true, hasAttribute: () => false };
+    const attributes = new Map();
+    const adopted = {
+      userContextId,
+      setAttribute: (name, value) => attributes.set(name, value),
+    };
+    const calls = [];
+    const target = {
+      gZenWorkspaces: {
+        activeWorkspace: "work",
+        getWorkspaceFromId: () => ({ uuid: "work", containerTabId: 7 }),
+      },
+      gBrowser: {
+        adoptTab(original, options) {
+          assert.equal(original, tab);
+          assert.equal(options.closeWindowWithLastTab, false);
+          assert.equal(options.spaceId, "work");
+          return adopted;
+        },
+      },
+      focus: () => calls.push("target"),
+    };
+    modules.ZenWindowSync.firstSyncedWindow = target;
+    const little = {
+      document: {
+        documentElement: { hasAttribute: name => name === "zen-little-window" },
+      },
+      gBrowser: { selectedTab: tab, tabs: [tab] },
+      close: () => calls.push("close source"),
+    };
+    assert.equal(await service.openInSpace(little), target);
+    assert.equal(attributes.has("zenDefaultUserContextId"), userContextId === 7);
+    assert.deepEqual(calls, ["target", "close source"]);
+    assert.equal(little._zenReturnsToPreviousApplication, false);
+  });
+}

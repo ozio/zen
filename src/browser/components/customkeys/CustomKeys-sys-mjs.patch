@@ -67,7 +67,38 @@ diff --git a/browser/components/customkeys/CustomKeys.sys.mjs b/browser/componen
      const val = data[attr];
      if (val) {
        setAttr(keyEl, attr, val);
-@@ -120,6 +147,7 @@
+@@ -107,12 +134,30 @@
+   }
+ }
+
++// Firefox renamed the Settings command key on every platform. Keep the same
++// custom binding (including an explicitly cleared key and conflict policy).
++function migrateRenamedSettingsKey(window) {
++  const oldId = "key_preferencesCmdMac";
++  const newId = "key_preferences";
++  const keyEl = window.document.getElementById(newId);
++  if (keyEl?.tagName != "key" || !Object.hasOwn(config.data, oldId)) {
++    return;
++  }
++  // A customization saved under the current ID is already the user's choice.
++  if (!Object.hasOwn(config.data, newId)) {
++    config.data[newId] = config.data[oldId];
++  }
++  delete config.data[oldId];
++  config.saveSoon();
++}
++
+ async function applyToNewWindow(window) {
+   await config.load();
+   // The window can close before the configuration has loaded.
+   if (window.closed) {
+     return;
+   }
++  migrateRenamedSettingsKey(window);
+   for (const keyId in config.data) {
+     applyToKeyEl(window, keyId);
+   }
+@@ -120,6 +165,7 @@
    for (const keyset of window.document.getElementsByTagName("keyset")) {
      observer.observe(keyset, { childList: true });
    }
@@ -75,7 +106,7 @@ diff --git a/browser/components/customkeys/CustomKeys.sys.mjs b/browser/componen
  }
 
  function observe(window) {
-@@ -168,19 +196,29 @@
+@@ -168,19 +214,29 @@
     * @param {string} data.modifiers The modifiers for the key; e.g. "accel,shift".
     * @param {string} data.key The key itself; e.g. "Y". Mutually exclusive with data.keycode.
     * @param {string} data.keycode The key code; e.g. VK_F1. Mutually exclusive with data.key.
@@ -108,7 +139,7 @@ diff --git a/browser/components/customkeys/CustomKeys.sys.mjs b/browser/componen
        defaultKey &&
        modifiers == defaultKey.modifiers &&
        key == defaultKey.key &&
-@@ -198,6 +236,9 @@
+@@ -198,6 +254,9 @@
      }
      if (keycode) {
        data.keycode = keycode;
@@ -118,7 +149,7 @@ diff --git a/browser/components/customkeys/CustomKeys.sys.mjs b/browser/componen
      }
      for (const window of windows.keys()) {
        applyToKeyEl(window, id);
-@@ -274,6 +315,21 @@
+@@ -274,6 +333,21 @@
      config.saveSoon();
    },
 

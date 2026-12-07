@@ -9,7 +9,7 @@ diff --git a/browser/components/migration/MigrationUtils.sys.mjs b/browser/compo
  });
 
  ChromeUtils.defineLazyGetter(
-@@ -131,6 +132,11 @@
+@@ -136,6 +137,11 @@
    OperaGXProfileMigrator: {
      moduleURI:
        "moz-src:///browser/components/migration/ChromeProfileMigrator.sys.mjs",
@@ -21,7 +21,7 @@ diff --git a/browser/components/migration/MigrationUtils.sys.mjs b/browser/compo
      platforms: ["macosx", "win"],
    },
 
-@@ -227,6 +233,7 @@
+@@ -232,6 +238,7 @@
      SESSION: 0x0080,
      PAYMENT_METHODS: 0x0100,
      EXTENSIONS: 0x0200,
@@ -29,7 +29,7 @@ diff --git a/browser/components/migration/MigrationUtils.sys.mjs b/browser/compo
    });
 
    /**
-@@ -539,6 +546,8 @@
+@@ -544,6 +551,8 @@
        "Google Chrome": "chrome", // Windows, Linux
        Chrome: "chrome", // OS X
        Chromium: "chromium", // Windows, OS X
@@ -38,7 +38,7 @@ diff --git a/browser/components/migration/MigrationUtils.sys.mjs b/browser/compo
        "Chromium Web Browser": "chromium", // Linux
        "360\u5b89\u5168\u6d4f\u89c8\u5668": "chromium-360se",
      };
-@@ -893,6 +902,7 @@
+@@ -901,6 +910,7 @@
              true /* aForceVisible */
            ).catch(console.error);
          }

@@ -60,7 +60,15 @@
     throw new Error(`Element "${element.tagName}" is not expected to move`);
   };
 
-  window.ZenDragAndDrop = class extends window.TabDragAndDrop {
+  // Stable Firefox 161 still supplies the window class; newer engines export
+  // the same backend from a module. Keep one Zen subclass for both loaders.
+  const TabDragAndDrop =
+    window.TabDragAndDrop ??
+    ChromeUtils.importESModule(
+      "chrome://browser/content/tabbrowser/drag-and-drop.mjs",
+      { global: "current" }
+    ).TabDragAndDrop;
+  window.ZenDragAndDrop = class extends TabDragAndDrop {
     #dragOverBackground = null;
     #lastDropTarget = null;
     originalDragImageArgs = [];

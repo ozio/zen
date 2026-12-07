@@ -47,7 +47,7 @@ function harness(assigned = true) {
     id,
     builtin,
     imported,
-    { fluent = false, existing = false } = {},
+    { fluent = false, existing = false, legacyId = id } = {},
   ) => {
     const attrs = assigned
       ? {
@@ -72,7 +72,7 @@ function harness(assigned = true) {
         },
       },
     });
-    legacy.shortcuts.push({ id, key: imported, modifiers: { Meta: true } });
+    legacy.shortcuts.push({ id: legacyId, key: imported, modifiers: { Meta: true } });
     if (existing) defaults.set(id, { modifiers: "accel", key: builtin });
     return attrs;
   };
@@ -114,4 +114,24 @@ test("ordinary bindings still migrate against their direct attributes", async ()
   assert.deepEqual(JSON.parse(JSON.stringify(h.changes)), [
     { id: "custom", binding: { modifiers: "accel", key: "N" } },
   ]);
+});
+
+test("the legacy macOS settings key follows the renamed cross-platform key", async () => {
+  const h = harness(false);
+  h.add("key_preferences", ",", "Z", { legacyId: "key_preferencesCmdMac" });
+  await h.subject.migrateLegacyShortcuts(h.window);
+  assert.deepEqual(JSON.parse(JSON.stringify(h.changes)), [
+    { id: "key_preferences", binding: { modifiers: "accel", key: "Z" } },
+  ]);
+});
+
+test("an existing settings customization wins over its renamed legacy entry", async () => {
+  const h = harness(false);
+  h.add("key_preferences", ",", "Z", {
+    legacyId: "key_preferencesCmdMac",
+    existing: true,
+  });
+  await h.subject.migrateLegacyShortcuts(h.window);
+  assert.deepEqual(h.changes, []);
+  assert.equal(h.removed.length, 1);
 });

@@ -149,6 +149,15 @@ diff --git a/browser/components/customizableui/CustomizableUI.sys.mjs b/browser/
              win.setToolbarVisibility(
                areaNode,
                typeof defaultCollapsed == "string"
+@@ -5185,7 +5179,7 @@
+       let hidingAttribute =
+         toolbar.getAttribute("type") == "menubar" ? "autohide" : "collapsed";
+
+-      if (toolbar.hasAttribute(hidingAttribute)) {
++      if (toolbar.hasAttribute(hidingAttribute) || window.document.documentElement.hasAttribute("zen-little-window")) {
+         collapsedToolbars.add(toolbarId);
+       }
+     }
 @@ -6067,6 +6061,7 @@
    unregisterArea(aName, aDestroyPlacements) {
      CustomizableUIInternal.unregisterArea(aName, aDestroyPlacements);

@@ -912,10 +912,23 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
            [mWindow respondsToSelector:@selector(setAnimationBehavior:)]) {
          NSWindowAnimationBehavior behavior;
          if (mIsAnimationSuppressed) {
-@@ -6141,6 +6902,19 @@
+@@ -5794,6 +6555,10 @@
+           switch (mAnimationType) {
+             case nsIWidget::eDocumentWindowAnimation:
+               behavior = NSWindowAnimationBehaviorDocumentWindow;
++              break;
++            case nsIWidget::eAlertWindowAnimation:
++              behavior = NSWindowAnimationBehaviorNone;
++              zen::ScheduleWindowScaleIn(this);
+               break;
+             default:
+               MOZ_FALLTHROUGH_ASSERT("unexpected mAnimationType value");
+@@ -6139,6 +6904,19 @@
+     lookedUpFunc = true;
+   }
    return func;
- }
-
++}
++
 +bool zen::ZenCommonUtils::IsActiveSpaceFullScreenInternal() {
 +  using CGSSpaceGetTypeFunc = int (*)(CGSConnection, CGSSpaceID);
 +  static const int kCGSSpaceTypeFullScreen = 4;
@@ -927,12 +940,10 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 +  }
 +  CGSConnection cid = _CGSDefaultConnection();
 +  return GetSpaceType(cid, GetActiveSpace(cid)) == kCGSSpaceTypeFullScreen;
-+}
-+
+ }
+
  void nsCocoaWindow::GetWorkspaceID(nsAString& workspaceID) {
-   workspaceID.Truncate();
-   int32_t sid = GetWorkspaceID();
-@@ -6600,6 +7374,9 @@
+@@ -6600,6 +7378,9 @@
 
  nsresult nsCocoaWindow::DoMakeFullScreen(bool aFullScreen,
                                           bool aUseSystemTransition) {
@@ -942,7 +953,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    if (!mWindow) {
      return NS_OK;
    }
-@@ -7255,6 +8032,15 @@
+@@ -7255,6 +8036,15 @@
    }
 
    mInReportMoveEvent = false;
@@ -958,7 +969,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
 
    NS_OBJC_END_TRY_IGNORE_BLOCK;
  }
-@@ -7711,6 +8497,10 @@
+@@ -7711,6 +8501,10 @@
      SetSupportsNativeFullscreen(false);
    }
 
@@ -969,7 +980,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    NS_OBJC_END_TRY_IGNORE_BLOCK;
  }
 
-@@ -8197,6 +8987,9 @@
+@@ -8197,6 +8991,9 @@
  - (void)windowDidBecomeKey:(NSNotification*)aNotification {
    NS_OBJC_BEGIN_TRY_IGNORE_BLOCK;
 
@@ -979,7 +990,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    RollUpPopups();
    ChildViewMouseTracker::ReEvaluateMouseEnterState();
 
-@@ -8217,8 +9010,9 @@
+@@ -8217,8 +9014,9 @@
 
    RollUpPopups(nsIRollupListener::AllowAnimations::No);
 
@@ -991,7 +1002,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    }
 
    ChildViewMouseTracker::ReEvaluateMouseEnterState();
-@@ -8229,11 +9023,13 @@
+@@ -8229,11 +9027,13 @@
 
  - (void)windowWillMove:(NSNotification*)aNotification {
    RollUpPopups();
@@ -1007,7 +1018,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    }
  }
 
-@@ -8280,6 +9076,9 @@
+@@ -8280,6 +9080,9 @@
  }
 
  - (BOOL)windowShouldZoom:(NSWindow*)window toFrame:(NSRect)proposedFrame {
@@ -1017,7 +1028,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
    if (!mHasEverBeenZoomed && window.isZoomed) {
      return NO;  // See bug 429954.
    }
-@@ -8403,6 +9202,13 @@
+@@ -8403,6 +9206,13 @@
 
  @implementation BaseWindow
 
@@ -1031,7 +1042,7 @@ diff --git a/widget/cocoa/nsCocoaWindow.mm b/widget/cocoa/nsCocoaWindow.mm
  // AppKit clears NSWindowStyleMaskNonactivatingPanel from any window whose class
  // is not an NSPanel, in +[NSWindow _validateStyleMask:]. The Picture-in-Picture
  // player needs that bit on a plain window so it can float over another
-@@ -8420,6 +9226,17 @@
+@@ -8420,6 +9230,17 @@
    }
    NSUInteger keep = aStyleMask & NSWindowStyleMaskNonactivatingPanel;
    return [super _validateStyleMask:(aStyleMask & ~keep)] | keep;

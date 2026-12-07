@@ -1,8 +1,7 @@
 diff --git a/browser/components/urlbar/UrlbarProvidersManager.sys.mjs b/browser/components/urlbar/UrlbarProvidersManager.sys.mjs
-index d7b24b171c784276f1e8fa7f4df1ccde89419cf0..976ff8ea51ad39971d5d58a6bfe71069ad4bb4cf 100644
 --- a/browser/components/urlbar/UrlbarProvidersManager.sys.mjs
 +++ b/browser/components/urlbar/UrlbarProvidersManager.sys.mjs
-@@ -935,6 +935,7 @@ export class Query {
+@@ -935,6 +935,7 @@
      if (
        result.heuristic &&
        this.context.searchMode &&
@@ -10,15 +9,15 @@ index d7b24b171c784276f1e8fa7f4df1ccde89419cf0..976ff8ea51ad39971d5d58a6bfe71069
        (!this.context.trimmedSearchString ||
          (!this.context.searchMode.engineName && !result.autofill))
      ) {
-@@ -1092,6 +1093,7 @@ function updateSourcesIfEmpty(context) {
+@@ -1092,6 +1093,7 @@
              lazy.UrlbarShared.TOKEN_TYPE.RESTRICT_TITLE,
              lazy.UrlbarShared.TOKEN_TYPE.RESTRICT_URL,
              lazy.UrlbarShared.TOKEN_TYPE.RESTRICT_ACTION,
 +            lazy.UrlbarShared.TOKEN_TYPE.RESTRICT_WORKSPACE,
            ]).includes(t.type)
          );
- 
-@@ -1151,6 +1153,14 @@ function updateSourcesIfEmpty(context) {
+
+@@ -1151,6 +1153,14 @@
            acceptedSources.push(source);
          }
          break;

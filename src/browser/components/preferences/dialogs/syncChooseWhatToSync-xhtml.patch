@@ -1,19 +1,18 @@
 diff --git a/browser/components/preferences/dialogs/syncChooseWhatToSync.xhtml b/browser/components/preferences/dialogs/syncChooseWhatToSync.xhtml
-index a893c5ec3d007820d98f5d92dd039640faa2c181..9cbd00102e44ccf98b37845474d92d57bac0842d 100644
 --- a/browser/components/preferences/dialogs/syncChooseWhatToSync.xhtml
 +++ b/browser/components/preferences/dialogs/syncChooseWhatToSync.xhtml
 @@ -26,6 +26,10 @@
+       <html:link
          rel="localization"
          href="browser/preferences/preferences.ftl"
-       />
++      />
 +      <html:link
 +        rel="localization"
 +        href="browser/preferences/zen-preferences.ftl"
-+      />
+       />
      </linkset>
      <script src="chrome://global/content/preferencesBindings.js" />
-     <script src="chrome://browser/content/preferences/dialogs/syncChooseWhatToSync.js" />
-@@ -86,6 +90,12 @@
+@@ -87,6 +91,12 @@
            preference="services.sync.engine.prefs"
          />
        </html:div>

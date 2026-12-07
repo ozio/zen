@@ -88,7 +88,7 @@ const CONFLICT_DEFAULT_BY_ID = new Map(
       "showAllHistoryKb",
       "key_gotoHistory",
       "key_toggleReaderMode",
-      "key_preferencesCmdMac",
+      "key_preferences",
       "key_hideOtherAppsCmdMac",
       "zen-workspace-forward",
       "zen-workspace-backward",
@@ -583,7 +583,12 @@ class nsZenKeyboardShortcuts {
     // Keys that are not in the window yet, mapped to the binding they get.
     const pending = new Map();
     for (const shortcut of legacy?.shortcuts ?? []) {
-      const id = shortcut?.id;
+      // The settings key now has the same ID on every platform. Carry the
+      // old macOS entry to that key before comparing or applying its binding.
+      const id =
+        shortcut?.id == "key_preferencesCmdMac"
+          ? "key_preferences"
+          : shortcut?.id;
       if (!id || shortcut.internal) {
         continue;
       }

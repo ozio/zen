@@ -75,7 +75,12 @@ function managerSetup() {
         id === "tabbrowser-arrowscrollbox" ? scrollbox : strips.get(id),
       querySelectorAll: () => [],
     },
-    ChromeUtils: { defineESModuleGetters() {}, defineLazyGetter() {} },
+    ChromeUtils: {
+      defineESModuleGetters(target) {
+        target.ZenSpaceLock = { updateWindow() {}, isLocked: () => false };
+      },
+      defineLazyGetter() {},
+    },
     Services: { prefs: { getBoolPref: () => false } },
     gBrowser: browser,
     gZenUIManager: { testingEnabled: false },

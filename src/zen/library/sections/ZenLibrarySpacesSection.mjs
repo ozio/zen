@@ -166,6 +166,7 @@ export class ZenLibrarySpacesSection extends MozLitElement {
     window.addEventListener("ZenWorkspaceDataChanged", this.#onDataChanged);
     window.addEventListener("ZenWorkspacesUIUpdate", this.#onDataChanged);
     window.addEventListener("ZenCompactMode:Toggled", this.#onDataChanged);
+    window.addEventListener("ZenSpaceLockChanged", this.#onDataChanged);
     Services.obs.addObserver(this.#observer, GRADIENT_TOPIC);
     this.#resizeObserver.observe(this);
     window.addEventListener("dragend", this.#onDragEnd);
@@ -183,6 +184,7 @@ export class ZenLibrarySpacesSection extends MozLitElement {
     window.removeEventListener("ZenWorkspaceDataChanged", this.#onDataChanged);
     window.removeEventListener("ZenWorkspacesUIUpdate", this.#onDataChanged);
     window.removeEventListener("ZenCompactMode:Toggled", this.#onDataChanged);
+    window.removeEventListener("ZenSpaceLockChanged", this.#onDataChanged);
     Services.obs.removeObserver(this.#observer, GRADIENT_TOPIC);
     this.#resizeObserver.disconnect();
     window.removeEventListener("dragend", this.#onDragEnd);
@@ -768,11 +770,12 @@ export class ZenLibrarySpacesSection extends MozLitElement {
     this.#refreshStrips();
   };
 
-  #renderStrip() {
+  #renderStrip(locked) {
     return html`
       <div class="zen-library-space-body" zen-sidebar-expanded="true">
         <div
           class="zen-library-space-tabs"
+          .inert=${locked}
           id="tabbrowser-tabs"
           orient="vertical"
           expanded="true"
@@ -1033,6 +1036,7 @@ export class ZenLibrarySpacesSection extends MozLitElement {
         data-uuid=${workspace.uuid}
         style=${styleMap(this.#themeStyles(workspace))}
         ?active=${workspace.uuid === gZenWorkspaces.activeWorkspace}
+        ?locked=${gZenWorkspaces.isSpaceLocked(workspace.uuid)}
       >
         <div
           class="zen-library-space-background zen-browser-generic-background ${gZenCompactModeManager.preference ? "zen-toolbar-background" : ""}"
@@ -1056,7 +1060,7 @@ export class ZenLibrarySpacesSection extends MozLitElement {
             />
           </toolbarbutton>
         </div>
-        ${this.#renderStrip()}
+        ${this.#renderStrip(gZenWorkspaces.isSpaceLocked(workspace.uuid))}
         <div class="zen-library-space-footer">
           <toolbarbutton
             class="toolbarbutton-1 zen-library-space-handle"

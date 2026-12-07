@@ -1,5 +1,4 @@
 diff --git a/browser/components/tabbrowser/content/drag-and-drop.js b/browser/components/tabbrowser/content/drag-and-drop.js
-index c94f0707b35e31fe92c2c42b3acd2970340b24b4..755706eea418ef167cb7cb218070493d223dd0be 100644
 --- a/browser/components/tabbrowser/content/drag-and-drop.js
 +++ b/browser/components/tabbrowser/content/drag-and-drop.js
 @@ -43,6 +43,9 @@
@@ -14,7 +13,7 @@ index c94f0707b35e31fe92c2c42b3acd2970340b24b4..755706eea418ef167cb7cb218070493d
      }
 @@ -137,6 +140,9 @@
        }
- 
+
        let draggedTab = event.dataTransfer.mozGetDataAt(TAB_DROP_TYPE, 0);
 +      if (draggedTab && dropEffect === "move") {
 +        gZenViewSplitter.onBrowserDragEndToSplit(event);
@@ -28,10 +27,10 @@ index c94f0707b35e31fe92c2c42b3acd2970340b24b4..755706eea418ef167cb7cb218070493d
            draggedTab.group.collapsed = true;
 +          gZenFolders.animateGroupMove(draggedTab.group);
          }
- 
+
          if (dropEffect == "move") {
 @@ -165,10 +172,6 @@
- 
+
            // Pinned tabs in expanded vertical mode are on a grid format and require
            // different logic to drag and drop.
 -          if (this._tabbrowserTabs.isContainerVerticalPinnedGrid(draggedTab)) {
@@ -42,7 +41,7 @@ index c94f0707b35e31fe92c2c42b3acd2970340b24b4..755706eea418ef167cb7cb218070493d
            return;
          }
 @@ -313,6 +316,10 @@
- 
+
        this._tabDropIndicator.hidden = true;
        event.stopPropagation();
 +      if (draggedTab && dropEffect == "move") {
@@ -70,7 +69,7 @@ index c94f0707b35e31fe92c2c42b3acd2970340b24b4..755706eea418ef167cb7cb218070493d
 +        if (tabs.length == 0) {
 +          tabs = [...movingTabs];
 +        }
- 
+
          let {
            dropElement,
 @@ -371,11 +382,13 @@
@@ -117,7 +116,7 @@ index c94f0707b35e31fe92c2c42b3acd2970340b24b4..755706eea418ef167cb7cb218070493d
          }
        } else {
 @@ -646,6 +655,7 @@
- 
+
            let nextItem = this._tabbrowserTabs.dragAndDropElements[newIndex];
            let tabGroup = isTab(nextItem) && nextItem.group;
 +          if (gZenViewSplitter.handleTabDrop(event, urls, replace, inBackground)) return;
@@ -144,7 +143,7 @@ index c94f0707b35e31fe92c2c42b3acd2970340b24b4..755706eea418ef167cb7cb218070493d
 +          gZenViewSplitter._lastOpenedTab._visuallySelected = false;
 +        }
 +      }
- 
+
        if (
          dt.mozUserCancelled ||
 @@ -998,11 +1024,10 @@
@@ -163,16 +162,16 @@ index c94f0707b35e31fe92c2c42b3acd2970340b24b4..755706eea418ef167cb7cb218070493d
            break;
          }
          target = target.parentNode;
-@@ -1032,6 +1057,9 @@
+@@ -1031,6 +1056,9 @@
+         ) {
            return null;
          }
-       }
++      }
 +      if (target?.group?.hasAttribute("split-view-group")) {
 +        target = target.group.labelElement;
-+      }
+       }
        return target;
      }
- 
 @@ -1098,17 +1126,24 @@
        let periphery = draggedTab.ownerDocument.getElementById(
          "tabbrowser-arrowscrollbox-periphery"
@@ -207,7 +206,7 @@ index c94f0707b35e31fe92c2c42b3acd2970340b24b4..755706eea418ef167cb7cb218070493d
 +      group.collapsed = !expand;
 +      gZenFolders.animateGroupMove(group, true);
      }
- 
+
      /**
 @@ -1291,7 +1326,6 @@
          // using updateDragImage. On Linux, we can use a panel.
@@ -222,7 +221,7 @@ index c94f0707b35e31fe92c2c42b3acd2970340b24b4..755706eea418ef167cb7cb218070493d
          dragImageOffset = dragImageOffset * scale;
        }
 -      dt.setDragImage(toDrag, dragImageOffset, dragImageOffset);
- 
+
        // _dragData.offsetX/Y give the coordinates that the mouse should be
        // positioned relative to the corner of the new window created upon
 @@ -1348,7 +1381,7 @@
@@ -231,7 +230,7 @@ index c94f0707b35e31fe92c2c42b3acd2970340b24b4..755706eea418ef167cb7cb218070493d
        let collapseTabGroupDuringDrag =
 -        isMovingInTabStrip && isTabGroupLabel(tab) && !tab.group.collapsed;
 +        isMovingInTabStrip && isTabGroupLabel(tab) && (!tab.group.collapsed || tab.group.hasAttribute("has-active"));
- 
+
        tab._dragData = {
          offsetX: this._tabbrowserTabs.verticalMode
 @@ -1358,7 +1391,7 @@
@@ -252,7 +251,7 @@ index c94f0707b35e31fe92c2c42b3acd2970340b24b4..755706eea418ef167cb7cb218070493d
        let dragAndDropElements = this._tabbrowserTabs.dragAndDropElements;
        let isGrid = this._tabbrowserTabs.isContainerVerticalPinnedGrid(tab);
 @@ -1824,23 +1858,6 @@
- 
+
        // Slide the relevant tabs to their new position.
        // non-moving tabs adjust for RTL
 -      for (let item of this._tabbrowserTabs.dragAndDropElements) {
