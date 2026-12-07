@@ -1,12 +1,36 @@
 diff --git a/browser/base/content/browser-init.js b/browser/base/content/browser-init.js
-index 2f3f46d8d82dc90ebca8d64ace9d6bf1ee127937..163eb027b8cca1d43af24fff762e951e6f1030fc 100644
+index 427ce1700f3b2f96cf32e23e392b3f5a118e69ac..a276e90ed8cf098000f7359df634cfd785955de7 100644
 --- a/browser/base/content/browser-init.js
 +++ b/browser/base/content/browser-init.js
-@@ -279,6 +279,7 @@ var gBrowserInit = {
+@@ -290,6 +290,7 @@ var gBrowserInit = {
    },
- 
+
    onLoad() {
 +    Services.scriptloader.loadSubScript("chrome://browser/content/zenThemeModifier.js", window);
      gBrowser.addEventListener("DOMUpdateBlockedPopups", e =>
        PopupAndRedirectBlockerObserver.handleEvent(e)
      );
+@@ -372,6 +373,23 @@ var gBrowserInit = {
+       gURLBar.removeAttribute("focused");
+
+       let swapBrowsers = () => {
++        if (window.closed) {
++          return;
++        }
++        if (
++          Tabbrowser.isTab(tabToAdopt) &&
++          (!tabToAdopt.isConnected || tabToAdopt.closing)
++        ) {
++          delete window._zenPendingTabAdoptions;
++          this._clearTabToAdopt();
++          return;
++        }
++        const pending = window._zenPendingTabAdoptions;
++        if (pending) {
++          delete window._zenPendingTabAdoptions;
++          pending.then(swapBrowsers).catch(console.error);
++          return;
++        }
+         if (Tabbrowser.isTabGroupLabel(tabToAdopt)) {
+           // TODO bug 1967937: Merge this case with the tab group case below.
+           gBrowser.adoptTabGroup(tabToAdopt.group, { elementIndex: 0 });
