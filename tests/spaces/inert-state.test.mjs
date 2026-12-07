@@ -16,7 +16,6 @@ const attachmentBoundary = new Error("Synthetic DOM attachment boundary");
 class Element {
   constructor() {
     this.attrs = new Map();
-    this.inert = false;
     this.style = { transform: "translateX(33%)" };
   }
   hasAttribute(key) {
@@ -66,6 +65,7 @@ test("an untouched inactive Space gets inert when first attached", () => {
     (error) => error === attachmentBoundary,
   );
   assert.equal(space.inert, true);
+  assert.equal(space.hasAttribute("inert"), true);
 });
 
 test("assigning unchanged inactive state establishes inert", () => {
@@ -73,14 +73,17 @@ test("assigning unchanged inactive state establishes inert", () => {
   space.active = false;
   assert.equal(space.active, false);
   assert.equal(space.inert, true);
+  assert.equal(space.hasAttribute("inert"), true);
 });
 
 test("active changes keep transforms and invert only wrapper interactivity", () => {
   const space = setup();
   space.active = true;
   assert.equal(space.inert, false);
+  assert.equal(space.hasAttribute("inert"), false);
   space.active = false;
   assert.equal(space.inert, true);
+  assert.equal(space.hasAttribute("inert"), true);
   assert.equal(space.style.transform, "translateX(33%)");
 });
 
@@ -91,21 +94,27 @@ test("unchanged inactive state repairs stale interactivity", () => {
   space.inert = false;
   space.active = false;
   assert.equal(space.inert, true);
+  assert.equal(space.hasAttribute("inert"), true);
 });
 
 test("activating a locked Space leaves its inner scrollbox inert", () => {
   const space = setup();
-  space.scrollbox = { inert: false, overflowing: false, dispatchEvent() {} };
+  space.scrollbox = Object.assign(new Element(), {
+    overflowing: false,
+    dispatchEvent() {},
+  });
   space.locked = true;
   space.active = true;
   assert.equal(space.inert, false);
-  assert.equal(space.scrollbox.inert, true);
+  assert.equal(space.hasAttribute("inert"), false);
+  assert.equal(space.scrollbox.hasAttribute("inert"), true);
   space.active = false;
   assert.equal(space.inert, true);
-  assert.equal(space.scrollbox.inert, true);
+  assert.equal(space.hasAttribute("inert"), true);
+  assert.equal(space.scrollbox.hasAttribute("inert"), true);
   space.active = true;
   space.locked = false;
-  assert.equal(space.scrollbox.inert, false);
+  assert.equal(space.scrollbox.hasAttribute("inert"), false);
 });
 
 test("deferred attachment does not mutate reflected state during delay", () => {
@@ -113,4 +122,18 @@ test("deferred attachment does not mutate reflected state during delay", () => {
   space.deferAttachment = true;
   space.connectedCallback();
   assert.equal(space.inert, false);
+  assert.equal(space.hasAttribute("inert"), false);
+});
+
+test("workspace inert reflects native XUL state instead of an expando", () => {
+  const space = setup();
+  space.inert = true;
+  assert.equal(space.hasAttribute("inert"), true);
+  assert.equal(Object.hasOwn(space, "inert"), false);
+  space.removeAttribute("inert");
+  assert.equal(space.inert, false);
+  space.setAttribute("inert", "");
+  assert.equal(space.inert, true);
+  space.inert = false;
+  assert.equal(space.hasAttribute("inert"), false);
 });

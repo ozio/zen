@@ -335,6 +335,16 @@ export class nsZenWorkspace extends MozXULElement {
     });
   }
 
+  // XUL does not expose HTMLElement.inert. Reflect the attribute used by the
+  // native UA stylesheet so focus and accessibility follow the Space state.
+  get inert() {
+    return this.hasAttribute("inert");
+  }
+
+  set inert(value) {
+    this.toggleAttribute("inert", !!value);
+  }
+
   get active() {
     return this.hasAttribute("active");
   }
@@ -364,7 +374,7 @@ export class nsZenWorkspace extends MozXULElement {
     }
     this.toggleAttribute("locked", value);
     if (this.scrollbox) {
-      this.scrollbox.inert = value;
+      this.scrollbox.toggleAttribute("inert", value);
     }
   }
 

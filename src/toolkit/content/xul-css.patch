@@ -1,8 +1,20 @@
 diff --git a/toolkit/content/xul.css b/toolkit/content/xul.css
-index db311601fb2c814139a66316e06707a56b7ac5cc..3a4cefcefe029d0054de0252fe8dead6dc248f59 100644
+index 1ace6020ae04cb6dcdbf40a051dfcbb4c8cb6a0d..83a9c79c97adcbe4c8af95852a16cdd8ee343833 100644
 --- a/toolkit/content/xul.css
 +++ b/toolkit/content/xul.css
-@@ -463,7 +463,8 @@ deck > *|*:not(:-moz-native-anonymous) {
+@@ -21,6 +21,11 @@
+   box-sizing: border-box;
+ }
+
++/* Attribute-based XUL callers need the same native subtree suppression as HTML. */
++[inert] {
++  -moz-inert: inert;
++}
++
+ /* hide the content and destroy the frame */
+ [hidden] {
+   display: none;
+@@ -462,7 +467,8 @@ deck > *|*:not(:-moz-native-anonymous) {
  tabpanels > .deck-selected,
  tabpanels > .split-view-panel-active,
  tabpanels > .split-view-splitter,
