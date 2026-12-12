@@ -109,12 +109,14 @@ export function sampleTopEdgeColor(document, window) {
   const layers = new Map();
   let best = null;
   let bestCount = 0;
+  let validColumns = 0;
   for (let column = 0; column < SAMPLE_COLUMNS; column++) {
     const x = (width * (2 * column + 1)) / (2 * SAMPLE_COLUMNS);
     const color = flatColorAtPoint(document, window, x, y, layers);
     if (!color) {
       continue;
     }
+    validColumns++;
     const count = (counts.get(color.join()) ?? 0) + 1;
     counts.set(color.join(), count);
     if (count > bestCount) {
@@ -122,7 +124,9 @@ export function sampleTopEdgeColor(document, window) {
       bestCount = count;
     }
   }
-  return best;
+  // A solid strip at one side cannot represent an edge dominated by
+  // content that cannot be sampled, such as a filtered backdrop.
+  return validColumns > SAMPLE_COLUMNS / 2 ? best : null;
 }
 
 export class ZenBrowserToolbarChild extends JSWindowActorChild {

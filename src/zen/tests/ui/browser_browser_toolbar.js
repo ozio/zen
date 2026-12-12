@@ -21,6 +21,32 @@ function toolbarFor(browser) {
     .querySelector(":scope > .zen-browser-toolbar");
 }
 
+async function clickStablePaneButton(browser, selector) {
+  const panel = browser.closest(".browserSidebarContainer");
+  let button;
+  await TestUtils.waitForCondition(() => {
+    button = toolbarFor(browser)?.querySelector(selector);
+    const bounds = button?.getBoundingClientRect();
+    const moving = panel
+      .getAnimations()
+      .some(
+        animation =>
+          animation.playState === "running" &&
+          animation.transitionProperty?.startsWith("inset")
+      );
+    if (!bounds?.width || !bounds.height || button.disabled || moving) {
+      return false;
+    }
+    return button.contains(
+      document.elementFromPoint(
+        bounds.left + bounds.width / 2,
+        bounds.top + bounds.height / 2
+      )
+    );
+  }, `${selector} is ready to receive a click`);
+  EventUtils.synthesizeMouseAtCenter(button, {});
+}
+
 async function openAddress(toolbar) {
   EventUtils.synthesizeMouseAtCenter(
     toolbar.querySelector(".zen-browser-toolbar-url"),
@@ -444,7 +470,10 @@ add_task(async function test_split_panes_in_single_toolbar_mode() {
     "An unselected pane keeps back and forward but hides reload"
   );
   ok(unsplit.checkVisibility(), "An unselected pane keeps its close button");
-  EventUtils.synthesizeMouseAtCenter(back, {});
+  await clickStablePaneButton(
+    publicTab.linkedBrowser,
+    ".zen-browser-toolbar-back"
+  );
   await TestUtils.waitForCondition(
     () => publicTab.linkedBrowser.currentURI.spec === "https://example.com/",
     "The pane's back button navigates that pane"
@@ -488,11 +517,9 @@ add_task(async function test_split_panes_in_single_toolbar_mode() {
   );
 
   gBrowser.selectedTab = publicTab;
-  EventUtils.synthesizeMouseAtCenter(
-    toolbarFor(publicTab.linkedBrowser).querySelector(
-      ".zen-browser-toolbar-unsplit"
-    ),
-    {}
+  await clickStablePaneButton(
+    publicTab.linkedBrowser,
+    ".zen-browser-toolbar-unsplit"
   );
   await TestUtils.waitForCondition(
     () =>
@@ -600,8 +627,9 @@ add_task(async function test_split_pane_tints_like_safari() {
     ["a bar with display none", "?hide=d", "rgb(0,136,255)"],
     ["a bar off screen", "?hide=x", "rgb(0,136,255)"],
   ]) {
+    const loaded = BrowserTestUtils.browserLoaded(demo.linkedBrowser);
     BrowserTestUtils.startLoadingURIString(demo.linkedBrowser, base + query);
-    await BrowserTestUtils.browserLoaded(demo.linkedBrowser);
+    await loaded;
     await TestUtils.waitForCondition(
       () => colorOf() === expected,
       `${name} tints the toolbar like Safari (${expected || "no tint"})`
