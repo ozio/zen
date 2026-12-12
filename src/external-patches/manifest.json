@@ -12,12 +12,6 @@
     "path": "firefox/no_liquid_glass_icon.patch"
   },
   {
-    // The BrowserUtils half of D336362. The selected Firefox161.0.1 stable
-    // source still lacks getExposableURI; keep this until it is native.
-    "type": "local",
-    "path": "firefox/get_exposable_uri.patch"
-  },
-  {
     "type": "patch",
     "url": "https://codeberg.org/librewolf/source/raw/branch/main/patches/firefox-in-UA.patch",
     "dest": "librewolf",
@@ -39,14 +33,8 @@
     "path": "firefox/override_cert_checks_temp.patch"
   },
   {
-    // D337289: Firefox161.0.1 still lacks the native Arc migrator. Keep Zen's
-    // profile module and sidebar-resource adapter until the engine includes it.
-    "type": "local",
-    "path": "firefox/arc_browser_migrator.patch"
-  },
-  {
-    // D347127, rebased onto the selected Firefox161.0.1 stable source.
-    // Re-pull it from Phabricator by hand when the revision changes.
+    // D347127, rebased onto Firefox 162 next to the new SetPreventAppSwitching
+    // hooks. Re-pull it from Phabricator by hand when the revision changes.
     "type": "local",
     "path": "firefox/floats_over_fullscreen.patch"
   },

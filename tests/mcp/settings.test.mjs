@@ -406,6 +406,21 @@ test("native category, module, include and script package patch apply to Firefox
     );
     assert.match(xhtml, /id="category-zen-mcp"[\s\S]*?view="paneZenMcp"/);
     assert.match(xhtml, /#include zenMcp\.inc\.xhtml/);
+    assert.match(xhtml, /#include zenSearchMcp\.inc\.xhtml/);
+    const search = readFileSync(
+      join(root, prefRoot, "zenSearchMcp.inc.xhtml"),
+      "utf8",
+    );
+    assert.match(
+      search,
+      /src="chrome:\/\/browser\/content\/preferences\/zen-search-mcp\.js"/,
+    );
+    assert.match(
+      search,
+      /id="template-zenMcpSearch"[\s\S]*?id="zenMcpSearchGroup"/,
+    );
+    assert.match(jar, /content\/browser\/preferences\/zen-search-mcp\.js/);
+    assert.match(js, /new CustomEvent\("paneshown"/);
     assert.match(js, /register_module\("paneZenMcp", gZenMcpSettings\)/);
     assert.match(jar, /content\/browser\/preferences\/zen-mcp\.js/);
     assert.match(

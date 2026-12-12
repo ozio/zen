@@ -162,6 +162,7 @@ function setup({
     warmupTab() {},
   };
   const context = vm.createContext({
+    ShadowRoot: { isInstance: (node) => node?.isShadowRoot === true },
     window,
     document,
     getComputedStyle() {

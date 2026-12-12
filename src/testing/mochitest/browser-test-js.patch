@@ -1,7 +1,8 @@
 diff --git a/testing/mochitest/browser-test.js b/testing/mochitest/browser-test.js
+index 74380fdbaa66522b64e0f9ffaca14e0afb686bac..c1f95db8fcc1b998f5724a1c6b5466d58a97823d 100644
 --- a/testing/mochitest/browser-test.js
 +++ b/testing/mochitest/browser-test.js
-@@ -587,6 +587,7 @@
+@@ -587,6 +587,7 @@ Tester.prototype = {
      Services.console.registerListener(this);
      this._globalProperties = Object.keys(window);
      this._globalPropertyWhitelist = [
@@ -9,7 +10,7 @@ diff --git a/testing/mochitest/browser-test.js b/testing/mochitest/browser-test.
        "navigator",
        "constructor",
        "top",
-@@ -740,10 +741,10 @@
+@@ -740,10 +741,10 @@ Tester.prototype = {
      // But not the Thunderbird window, it doesn't have these things!
      if (AppConstants.MOZ_APP_NAME != "thunderbird") {
        // Remove stale tabs
@@ -22,10 +23,10 @@ diff --git a/testing/mochitest/browser-test.js b/testing/mochitest/browser-test.
            let lastTab = gBrowser.tabs[gBrowser.tabs.length - 1];
            if (!lastTab.closing) {
              // Report the stale tab as an error only when they're not closing.
-@@ -1681,11 +1682,5 @@
-     // test_end is logged, otherwise the new windows created by addTab will be
-     // tracked by ShutdownLeaks as belonging to the test and cause false leak reports.
-     if (window.gBrowser) {
+@@ -1686,11 +1687,5 @@ Tester.prototype = {
+       // Tests start with the selected browser focused. Restore that before
+       // replacing the tab, as focus left on a tab would move to the new one.
+       gBrowser.selectedBrowser.focus();
 -      gBrowser.addTab("about:blank", {
 -        skipAnimation: true,
 -        triggeringPrincipal:

@@ -1,16 +1,17 @@
 diff --git a/browser/components/preferences/config/account-sync.mjs b/browser/components/preferences/config/account-sync.mjs
+index 95f4fc4cab96e15c48835bdf2bcdb81514480442..562b406ca36b2048b01610308db4807dae519de4 100644
 --- a/browser/components/preferences/config/account-sync.mjs
 +++ b/browser/components/preferences/config/account-sync.mjs
-@@ -47,6 +47,8 @@
+@@ -47,6 +47,8 @@ Preferences.addAll([
    { id: "services.sync.engine.creditcards", type: "bool" },
    { id: "services.sync.engine.addons", type: "bool" },
    { id: "services.sync.engine.prefs", type: "bool" },
 +  { id: "services.sync.engine.spaces", type: "bool" },
 +  { id: "zen.spaces-sync.normal-tabs", type: "bool" },
+   // Dismissable Migration Notification
+   { id: "services.sync.cwtsMigrationNotification.dismissed", type: "bool" },
  ]);
-
- /**
-@@ -562,11 +564,24 @@
+@@ -596,6 +598,7 @@ const SYNC_ENGINE_SETTINGS = [
      type: "payments",
    },
    { id: "syncAddons", pref: "services.sync.engine.addons", type: "addons" },
@@ -18,10 +19,10 @@ diff --git a/browser/components/preferences/config/account-sync.mjs b/browser/co
    { id: "syncSettings", pref: "services.sync.engine.prefs", type: "settings" },
  ];
 
- SYNC_ENGINE_SETTINGS.forEach(({ id, pref }) => {
+@@ -603,6 +606,18 @@ SYNC_ENGINE_SETTINGS.forEach(({ id, pref }) => {
    Preferences.addSetting({ id, pref });
-+});
-+
+ });
+
 +Preferences.addSetting({ id: "zenSyncWorkspacesGroup" });
 +Preferences.addSetting({
 +  id: "zenSyncWorkspaces",
@@ -32,14 +33,15 @@ diff --git a/browser/components/preferences/config/account-sync.mjs b/browser/co
 +  pref: "zen.spaces-sync.normal-tabs",
 +  deps: ["zenSyncWorkspaces"],
 +  visible: deps => !!deps.zenSyncWorkspaces.value,
- });
-
++});
++
  Preferences.addSetting({
-@@ -1002,6 +1017,27 @@
-           {
+   id: "syncEngines",
+   deps: SYNC_ENGINE_SETTINGS.map(({ id }) => id),
+@@ -1043,6 +1058,27 @@ SettingGroupManager.registerGroups({
              id: "syncEnginesList",
              control: "sync-engines-list",
-+          },
+           },
 +          {
 +            id: "zenSyncWorkspacesGroup",
 +            control: "moz-box-item",
@@ -60,6 +62,7 @@ diff --git a/browser/components/preferences/config/account-sync.mjs b/browser/co
 +                ],
 +              },
 +            ],
-           },
++          },
            {
              id: "syncChangeOptions",
+             control: "moz-box-button",

@@ -29,6 +29,11 @@ function setup({ preferUnsynced = false } = {}) {
       }),
       getAvailScreenSize: () => [0, 0, 1920, 1080],
     },
+    TabStateFlusher: {
+      async flushWindow(win) {
+        calls.push(["flush", win]);
+      },
+    },
     ZenWindowSync: { firstSyncedWindow: null },
   };
   const Services = {
@@ -137,6 +142,50 @@ for (const preferUnsynced of [false, true]) {
     };
     assert.equal(await service.promiseRegularWindow(), target);
     assert.equal(calls[0].zenSyncedWindow, !preferUnsynced);
+  });
+}
+
+for (const closeDuringFlush of [false, true]) {
+  test(`Little Zen waits for its session before adopting tabs (closed=${closeDuringFlush})`, async () => {
+    const { service, modules } = setup();
+    const tab = { isConnected: true, hasAttribute: () => false };
+    const events = [];
+    const little = {
+      document: { documentElement: { hasAttribute: () => true } },
+      gBrowser: { selectedTab: tab, tabs: [tab] },
+      close: () => events.push("close"),
+    };
+    const target = {
+      gZenWorkspaces: {
+        activeWorkspace: "work",
+        getWorkspaceFromId: () => ({ uuid: "work" }),
+      },
+      gBrowser: {
+        adoptTab(original) {
+          assert.equal(original, tab);
+          events.push("adopt");
+          return {};
+        },
+      },
+      focus: () => events.push("focus"),
+    };
+    modules.ZenWindowSync.firstSyncedWindow = target;
+    const pending = Promise.withResolvers();
+    modules.TabStateFlusher.flushWindow = (win) => {
+      assert.equal(win, little);
+      events.push("flush");
+      return pending.promise;
+    };
+    const move = service.openInSpace(little);
+    await Promise.resolve();
+    assert.deepEqual(events, ["flush"]);
+    little.closed = closeDuringFlush;
+    pending.resolve();
+    assert.equal(await move, closeDuringFlush ? null : target);
+    assert.deepEqual(
+      events,
+      closeDuringFlush ? ["flush"] : ["flush", "adopt", "focus", "close"],
+    );
   });
 }
 

@@ -146,6 +146,7 @@ function setup({ count = 6, active = 2, rtl = false, natural = false } = {}) {
     },
   };
   const context = vm.createContext({
+    ShadowRoot: { isInstance: (node) => node?.isShadowRoot === true },
     window,
     document,
     SimpleGestureEvent: { DIRECTION_LEFT: 1, DIRECTION_RIGHT: 2 },
@@ -207,6 +208,31 @@ function setup({ count = 6, active = 2, rtl = false, natural = false } = {}) {
     },
   };
 }
+
+test("scrollbox padding handles a swipe, slotted tabs leave it to the toolbox", () => {
+  const { swipe, nav } = setup();
+  const shadow = { isShadowRoot: true };
+  function start(currentTarget, root) {
+    const event = {
+      type: "MozSwipeGestureMayStart",
+      currentTarget,
+      target: { getRootNode: () => root, closest: () => false },
+      allowedDirections: 0,
+      direction: 1,
+      DIRECTION_LEFT: 1,
+      DIRECTION_RIGHT: 2,
+      preventDefault() {
+        this.defaultPrevented = true;
+      },
+      stopPropagation() {},
+    };
+    swipe.handleEvent(event);
+    return [!!event.defaultPrevented, event.allowedDirections];
+  }
+  assert.deepEqual(start(shadow, shadow), [true, 3]);
+  assert.deepEqual(start(shadow, nav), [false, 0]);
+  assert.deepEqual(start(nav, nav), [true, 3]);
+});
 
 test("a burst of input updates draws only the latest accumulated position", () => {
   const s = setup();

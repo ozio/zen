@@ -1,4 +1,5 @@
 diff --git a/browser/base/content/main-popupset.inc.xhtml b/browser/base/content/main-popupset.inc.xhtml
+index 6a85fbd76634702aaf9f362281b2c9c6e35feccd..38285964fb309473ffe6142d6f0d2d09d29918cc 100644
 --- a/browser/base/content/main-popupset.inc.xhtml
 +++ b/browser/base/content/main-popupset.inc.xhtml
 @@ -394,6 +394,10 @@
@@ -12,15 +13,15 @@ diff --git a/browser/base/content/main-popupset.inc.xhtml b/browser/base/content
        <box class="panel-header">
          <html:h1>
            <html:span id="editBookmarkPanelTitle"/>
-@@ -419,6 +423,7 @@
-                   class="footer-button"/>
+@@ -421,6 +425,7 @@
+           ></html:moz-button>
          </html:moz-button-group>
        </vbox>
 +    </vbox>
      </panel>
    </html:template>
 
-@@ -994,6 +999,8 @@
+@@ -1001,6 +1006,8 @@
 
  #include popup-notifications.inc.xhtml
 

@@ -23,14 +23,20 @@ var gZenSearchMcpPane = {
       return;
     }
     this._registered = true;
-    // Firefox's redesigned SettingPane initializes its own groups rather than
-    // calling gSearchPane.init(). Scope the notification to this preferences
-    // window so opening Search elsewhere cannot initialize this editor.
+    // Scope early Search initialization to this preferences window. Firefox
+    // 162 also dispatches paneshown after navigating to its SettingPane.
     Services.obs.addObserver(this, "search-pane-loaded");
     this._paneObserving = true;
     this._listen(window, "pagehide", () => this.destroy());
     this._listen(document, "paneshown", (event) => {
       const category = event.detail?.category;
+      if (
+        category === "paneSearch" &&
+        !this._modernMounted &&
+        this._mountModern()
+      ) {
+        void this.init();
+      }
       if (this._modernMounted && category && category !== "paneSearchResults") {
         this._element("zenMcpSearchGroup").hidden = category !== "paneSearch";
       }
@@ -47,7 +53,7 @@ var gZenSearchMcpPane = {
       'setting-pane[data-category="paneSearch"]',
     );
     const parent = pane?.parentElement;
-    const template = this._element("template-paneSearch");
+    const template = this._element("template-zenMcpSearch");
     const group =
       this._element("zenMcpSearchGroup") ??
       template?.content.querySelector("#zenMcpSearchGroup");
@@ -55,7 +61,6 @@ var gZenSearchMcpPane = {
       return false;
     }
     // Keep the extension outside SettingPane's Lit-managed render subtree.
-    // Move only our group; the rest of the classic template stays inactive.
     if (
       group.parentElement !== parent ||
       group.previousElementSibling !== pane

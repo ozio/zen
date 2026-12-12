@@ -36,8 +36,12 @@ function source(patch, target) {
   });
   return readFileSync(out, "utf8");
 }
-let store, tabs, customKeys, menu;
+let store, tabs, customKeys, menu, migration;
 try {
+  migration = source(
+    "src/browser/components/migration/MigrationUtils-sys-mjs.patch",
+    "browser/components/migration/MigrationUtils.sys.mjs",
+  );
   store = source(
     "src/browser/components/sessionstore/SessionStore-sys-mjs.patch",
     "browser/components/sessionstore/SessionStore.sys.mjs",
@@ -78,6 +82,16 @@ function collectWindow() {
     DirtyWindows: { remove() {} },
   });
 }
+test("Arc and Dia both route through Zen's Spaces migrators", () => {
+  const entries = migration.match(
+    /(?:Arc|Dia)ProfileMigrator: \{\s*moduleURI: "resource:\/\/\/modules\/zen\/ZenProfileMigrators\.sys\.mjs"/g,
+  );
+  assert.deepEqual(
+    entries?.map((entry) => entry.split(":")[0]).sort(),
+    ["ArcProfileMigrator", "DiaProfileMigrator"],
+  );
+});
+
 test("native SessionStore window IDs return null for an unregistered window", () => {
   const getId = vm.runInNewContext(
     `({ ${method(store, "getWindowId").replaceAll("#", "_")} }).getWindowId`,

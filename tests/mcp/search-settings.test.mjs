@@ -314,7 +314,7 @@ async function paneHarness({
   ]) {
     group.appendChild(element(id));
   }
-  const template = element("template-paneSearch");
+  const template = element("template-zenMcpSearch");
   template.content = new UiElement("template-content");
   const classicNativeGroup = element("oneClickSearchProvidersGroup");
   classicNativeGroup.appendChild(element("engineList"));
@@ -538,6 +538,29 @@ test("redesigned Search notification mounts only the MCP group in its own window
     "Native Search shortcuts are not duplicated from legacy template",
   );
   assert.equal(h.element("zenMcpSearchEngine").children.length, 2);
+  h.pane.destroy();
+});
+
+test("Firefox 162 mounts the editor once on paneshown without a legacy Search script", async () => {
+  const h = await paneHarness({ modern: true });
+  const show = (category) =>
+    h.doc.dispatchEvent({ type: "paneshown", detail: { category } });
+  show("paneGeneral");
+  assert.equal(h.pane._initialized, false);
+  show("paneSearch");
+  await h.pane._initPromise;
+  assert.equal(h.group.previousElementSibling, h.nativePane);
+  assert.equal(h.element("zenMcpSearchEngine").children.length, 2);
+  h.element("zenMcpSearchTransform").value = "rows => rows.slice(0, 1)";
+  show("paneGeneral");
+  assert.equal(h.group.hidden, true);
+  show("paneSearch");
+  assert.equal(h.group.hidden, false);
+  assert.equal(h.main.querySelectorAll("#zenMcpSearchGroup").length, 1);
+  assert.equal(
+    h.element("zenMcpSearchTransform").value,
+    "rows => rows.slice(0, 1)",
+  );
   h.pane.destroy();
 });
 

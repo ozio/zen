@@ -1,7 +1,8 @@
 diff --git a/widget/cocoa/nsCocoaWindow.h b/widget/cocoa/nsCocoaWindow.h
+index fd6891f77513a2527995e6cde4fed530a269ca44..06cfd25be245de198a5aab0ce5135b0289b20c4e 100644
 --- a/widget/cocoa/nsCocoaWindow.h
 +++ b/widget/cocoa/nsCocoaWindow.h
-@@ -56,6 +56,7 @@
+@@ -56,6 +56,7 @@ class TextInputHandler;
    NSRect mDirtyRect;
 
    BOOL mIsAnimationSuppressed;
@@ -9,16 +10,16 @@ diff --git a/widget/cocoa/nsCocoaWindow.h b/widget/cocoa/nsCocoaWindow.h
 
    nsTouchBar* mTouchBar;
  }
-@@ -89,6 +90,8 @@
-
+@@ -90,6 +91,8 @@ class TextInputHandler;
  - (void)setIsAnimationSuppressed:(BOOL)aValue;
  - (BOOL)isAnimationSuppressed;
-+
-+- (void)setZenNeverMain:(BOOL)aValue;
 
++- (void)setZenNeverMain:(BOOL)aValue;
++
  // Returns an autoreleased NSArray containing the NSViews that we consider the
  // "contents" of this window. All views in the returned array are subviews of
-@@ -283,6 +286,10 @@
+ // this window's content view. However, the array may not include all of the
+@@ -283,6 +286,10 @@ class nsCocoaWindow final : public nsIWidget {
        double aDeltaY, double aDeltaZ, nsIWidget::NativeModifiers aModifierFlags,
        uint32_t aAdditionalFlags,
        nsISynthesizedEventCallback* aCallback) override;
@@ -29,11 +30,10 @@ diff --git a/widget/cocoa/nsCocoaWindow.h b/widget/cocoa/nsCocoaWindow.h
    nsresult SynthesizeNativeTouchPoint(
        uint32_t aPointerId, TouchPointerState aPointerState,
        LayoutDeviceIntPoint aPoint, double aPointerPressure,
-@@ -325,6 +332,36 @@
-   nsEventStatus DispatchAPZInputEvent(mozilla::InputData& aEvent);
+@@ -331,6 +338,36 @@ class nsCocoaWindow final : public nsIWidget {
 
    void PerformHapticFeedback(mozilla::HapticFeedbackType aType) override;
-+
+
 +  // Called before AppKit hit-testing, so a moving PiP retains its gesture.
 +  MOZ_CAN_RUN_SCRIPT_BOUNDARY static bool RoutePiPTrackpadEvent(
 +      NSEvent* aEvent, bool aGlobal = false);
@@ -63,10 +63,11 @@ diff --git a/widget/cocoa/nsCocoaWindow.h b/widget/cocoa/nsCocoaWindow.h
 +  void SetZenPiPFrame(const mozilla::DesktopRect& aFrame, bool aReleaseCursor,
 +                     bool aHaptic) override;
 +  void PiPWillStartLiveResize();
-
++
    void DispatchDoubleTapGesture(mozilla::TimeStamp aEventTimeStamp,
                                  LayoutDeviceIntPoint aScreenPosition,
-@@ -475,6 +512,11 @@
+                                 mozilla::Modifiers aModifiers);
+@@ -481,6 +518,11 @@ class nsCocoaWindow final : public nsIWidget {
    void SetHideTitlebarSeparator(bool) override;
    bool IsMacTitlebarDirectionRTL() override;
    void SetCustomTitlebar(bool) override;
@@ -78,15 +79,15 @@ diff --git a/widget/cocoa/nsCocoaWindow.h b/widget/cocoa/nsCocoaWindow.h
    void UpdateThemeGeometries(
        const nsTArray<ThemeGeometry>& aThemeGeometries) override;
    void LockAspectRatio(bool aShouldLock) override;
-@@ -691,6 +733,7 @@
+@@ -697,6 +739,7 @@ class nsCocoaWindow final : public nsIWidget {
    bool mInResize = false;           // true if in a call to DoResize().
    bool mWindowTransformIsIdentity = true;
    bool mAlwaysOnTop = false;
 +  bool mIsBrowserWindow = false;
-   bool mAspectRatioLocked = false;
-   bool mIsAlert = false;  // True if this is an non-native alert window.
-   // True if this window should not auto-enter native fullscreen on its initial
-@@ -698,5 +741,8 @@
+   // Whether hiding the OS chrome for this window should also keep the user
+   // from switching to another application. Set from the window's attributes
+   // before it can go fullscreen, so a hide and its matching unhide always
+@@ -709,5 +752,8 @@ class nsCocoaWindow final : public nsIWidget {
    bool mIsInitialFullscreenSuppressed = false;
    bool mWasShown = false;
    bool mFloatsOverFullscreenApplications = false;
