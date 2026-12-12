@@ -3,6 +3,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 const SAMPLE_COLUMNS = 5;
+const EDGE_INSET_PX = 4;
 const OPAQUE_THRESHOLD = 0.01;
 const SCROLL_OPTIONS = { capture: true, passive: true };
 
@@ -41,12 +42,16 @@ function layerOf(element, window, layers) {
   if (layer === undefined) {
     const style = window.getComputedStyle(element);
     const color = parseColor(style.backgroundColor);
+    const opacity = parseFloat(style.opacity);
+    // A visible backdrop filter changes the color behind this layer.
+    // A flat alpha blend cannot represent that filtered result.
     layer = color &&
+      (opacity < OPAQUE_THRESHOLD || style.backdropFilter === "none") &&
       (color[3] >= 1 || style.backgroundImage === "none") && [
         color[0],
         color[1],
         color[2],
-        color[3] * parseFloat(style.opacity),
+        color[3] * opacity,
       ];
     layers.set(element, layer);
   }
@@ -94,17 +99,19 @@ function flatColorAtPoint(document, window, x, y, layers) {
 
 export function sampleTopEdgeColor(document, window) {
   const root = document.documentElement;
-  const width = root && window.windowUtils.getBoundsWithoutFlushing(root).width;
-  if (!width) {
+  const bounds = root && window.windowUtils.getBoundsWithoutFlushing(root);
+  if (!bounds?.width || !bounds.height) {
     return null;
   }
+  const { width, height } = bounds;
+  const y = Math.min(EDGE_INSET_PX, height / 2);
   const counts = new Map();
   const layers = new Map();
   let best = null;
   let bestCount = 0;
   for (let column = 0; column < SAMPLE_COLUMNS; column++) {
     const x = (width * (2 * column + 1)) / (2 * SAMPLE_COLUMNS);
-    const color = flatColorAtPoint(document, window, x, 1, layers);
+    const color = flatColorAtPoint(document, window, x, y, layers);
     if (!color) {
       continue;
     }

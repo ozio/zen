@@ -313,7 +313,29 @@ class nsZenKeyboardShortcuts {
     window.addEventListener("ZenShortcutBlocked", event =>
       this.#onShortcutBlocked(window, event)
     );
+    window.addEventListener(
+      "keydown",
+      event => {
+        if (
+          this.#lastBlocked.has(window) &&
+          event.isTrusted &&
+          !event.ctrlKey &&
+          !event.altKey &&
+          !event.metaKey &&
+          Array.from(event.key).length === 1
+        ) {
+          this.#cancelBlockedRepeat(window);
+        }
+      },
+      { capture: true, mozSystemGroup: true }
+    );
     this.#applyDefaultConflicts(window);
+  }
+
+  #cancelBlockedRepeat(window) {
+    if (this.#lastBlocked.delete(window)) {
+      window.gZenUIManager.hideToast("zen-shortcut-blocked-toast");
+    }
   }
 
   #onShortcutBlocked(window, event) {
@@ -321,8 +343,7 @@ class nsZenKeyboardShortcuts {
     const now = ChromeUtils.now();
     const last = this.#lastBlocked.get(window);
     if (last?.key == keyEl && now - last.time < BLOCKED_SHORTCUT_REPEAT_MS) {
-      this.#lastBlocked.delete(window);
-      window.gZenUIManager.hideToast("zen-shortcut-blocked-toast");
+      this.#cancelBlockedRepeat(window);
       event.preventDefault();
       return;
     }

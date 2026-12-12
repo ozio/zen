@@ -316,7 +316,7 @@ class Guard:
         if hasattr(os, "getuid") and process.get("uid") != os.getuid():
             raise Refusal("Playground process belongs to another user")
         argv = process["argv"][1:]
-        if "--no-remote" not in argv or "--marionette" not in argv:
+        if not {"--no-remote", "--new-instance", "--marionette"}.issubset(argv):
             raise Refusal("Process lacks explicit isolated Marionette launch flags")
         profile_flags = [i for i, arg in enumerate(argv) if arg.lower() in ("--profile", "-profile")]
         if len(profile_flags) != 1 or profile_flags[0] + 1 >= len(argv) or argv[profile_flags[0] + 1] != str(profile):

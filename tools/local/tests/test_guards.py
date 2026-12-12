@@ -220,6 +220,7 @@ class ContainmentTests(SandboxTest):
         argv = launch.call_args.args[0]
         profile = self.ctx.local / "profiles" / "playground"
         self.assertEqual(argv[:5], [str(binary), "--no-remote", "--profile", str(profile), "--marionette"])
+        self.assertIn("--new-instance", argv)
         self.assertIn("--remote-allow-system-access", argv)
         self.assertEqual(receipt["profile"], str(profile))
         self.assertEqual(receipt["pid"], 1234)

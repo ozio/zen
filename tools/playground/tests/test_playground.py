@@ -40,7 +40,7 @@ class Fixture:
                        "session_id":"12345678-1234-4234-9234-123456789012","artifact_manifest":str(self.manifest)}
         self.manifest.write_text(json.dumps({"schema_version":1,"source_sha":self.source,"binary":str(self.binary),"binary_sha256":hashlib.sha256(self.binary.read_bytes()).hexdigest()}))
         self.write()
-        self.process = {"binary":str(self.binary),"argv":[str(self.binary),"--no-remote","--profile",str(self.profile),"--marionette","--remote-allow-system-access"],"uid":os.getuid() if hasattr(os,"getuid") else None}
+        self.process = {"binary":str(self.binary),"argv":[str(self.binary),"--no-remote","--profile",str(self.profile),"--marionette","--remote-allow-system-access","--new-instance"],"uid":os.getuid() if hasattr(os,"getuid") else None}
         self.guard = Guard(self.repo, process_reader=lambda pid:copy.deepcopy(self.process))
 
     def write(self):

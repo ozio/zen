@@ -679,8 +679,10 @@ def validate_profile(ctx: Context, existing_required: bool = False) -> Path:
 
 
 def launch_argv(binary: Path, profile: Path, home: Path) -> list:
+    # Firefox 162 ignores --no-remote. Keep it for previously packaged versions
+    # and explicitly disable the remote client in current builds.
     return [str(binary), "--no-remote", "--profile", str(profile), "--marionette",
-            "--remote-allow-system-access", "--new-window", home.as_uri()]
+            "--remote-allow-system-access", "--new-instance", "--new-window", home.as_uri()]
 
 
 def _playground_provenance(ctx: Context, manifest: Dict[str, Any]) -> Dict[str, Any]:
