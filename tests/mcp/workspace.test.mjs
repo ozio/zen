@@ -75,7 +75,27 @@ function realWorker(source) {
     globalThis.postMessage = data => parentPort.postMessage(data);
     globalThis.addEventListener = (name, fn) => handlers.push(fn);
     parentPort.on('message', data => ready ? handlers.forEach(fn => fn({data})) : pending.push(data));
-    import(${JSON.stringify(entryURL)}).then(() => { ready = true; pending.forEach(data => handlers.forEach(fn => fn({data}))); });
+    // Node 22 lazily starts Undici's WebAssembly parser when lockdown reads
+    // global descriptors. Finish that startup before WebAssembly is removed.
+    async function prepareWebGlobals() {
+      const compile = WebAssembly.compile;
+      const pending = [];
+      try {
+        WebAssembly.compile = (...args) => {
+          const result = compile(...args);
+          pending.push(result);
+          return result;
+        };
+        void globalThis.Response;
+        for (const result of pending) {
+          // Undici can retry compilation without SIMD.
+          await Promise.allSettled([result]);
+        }
+      } finally {
+        WebAssembly.compile = compile;
+      }
+    }
+    prepareWebGlobals().then(() => import(${JSON.stringify(entryURL)})).then(() => { ready = true; pending.forEach(data => handlers.forEach(fn => fn({data}))); });
   `,
     { eval: true }
   );
@@ -873,7 +893,7 @@ test("real disposable worker evaluates lambdas over frozen pure data, strips amb
     windowId: e.win.id,
     filter: { domain: { equals: "github.com" } },
     filterLambda:
-      "t => t.title.includes('2') && typeof fetch === 'undefined' && typeof process === 'undefined' && typeof importScripts === 'undefined' && typeof Function === 'undefined' && typeof ({}).constructor.constructor === 'undefined'",
+      "t => t.title.includes('2') && typeof fetch === 'undefined' && typeof WebAssembly === 'undefined' && typeof process === 'undefined' && typeof importScripts === 'undefined' && typeof Function === 'undefined' && typeof ({}).constructor.constructor === 'undefined'",
   });
   assert.deepEqual(
     queried.items.map(item => item.tabId),

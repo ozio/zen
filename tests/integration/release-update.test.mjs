@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import vm from "node:vm";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   mkdtempSync,
   mkdirSync,
@@ -19,8 +19,8 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 const pristine = process.env.ZEN_TEST_GECKO_SOURCE_ROOT;
 
 const scratch = mkdtempSync(join(tmpdir(), "zen161-leaf1-"));
-function source(patch, target) {
-  const out = join(scratch, target);
+function writePristine(directory, target) {
+  const out = join(directory, target);
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(
     out,
@@ -30,6 +30,10 @@ function source(patch, target) {
           cwd: join(root, "engine"),
         }),
   );
+  return out;
+}
+function source(patch, target) {
+  const out = writePristine(scratch, target);
   execFileSync("git", ["apply", "--"], {
     cwd: scratch,
     input: readFileSync(join(root, patch)),
@@ -82,6 +86,41 @@ function collectWindow() {
     DirtyWindows: { remove() {} },
   });
 }
+test("Surfer removes unsupported AI controls on both fresh and repeated imports", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "zen-ai-import-"));
+  try {
+    const out = writePristine(
+      cwd,
+      "browser/components/preferences/config/aiFeatures.mjs",
+    );
+    const patch = join(
+      root,
+      "src/browser/components/preferences/config/aiFeatures-mjs.patch",
+    );
+    const flags = ["--ignore-space-change", "--ignore-whitespace", patch];
+    const original = readFileSync(out, "utf8");
+    const controls =
+      /supportPage: "(pdf-alt-text|how-use-ai-enhanced-tab-groups|use-link-previews-firefox)"/g;
+    assert.equal(original.match(controls)?.length, 3);
+    let first;
+    for (const pass of [0, 1]) {
+      // Surfer always attempts a reverse apply, even on an unpatched tree.
+      const reverse = spawnSync("git", ["apply", "-R", ...flags], { cwd });
+      assert.equal(reverse.status, pass === 0 ? 1 : 0);
+      assert.equal(readFileSync(out, "utf8"), original);
+      execFileSync("git", ["apply", ...flags], { cwd });
+      const result = readFileSync(out, "utf8");
+      assert.doesNotMatch(result, controls);
+      assert.match(result, /supportPage: "speech-recognition-firefox"/);
+      assert.match(result, /id: "smartWindowFieldset"/);
+      first ??= result;
+      assert.equal(result, first);
+    }
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
 test("Arc and Dia both route through Zen's Spaces migrators", () => {
   const entries = migration.match(
     /(?:Arc|Dia)ProfileMigrator: \{\s*moduleURI: "resource:\/\/\/modules\/zen\/ZenProfileMigrators\.sys\.mjs"/g,

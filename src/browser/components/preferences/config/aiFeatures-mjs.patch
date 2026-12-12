@@ -1,8 +1,13 @@
 diff --git a/browser/components/preferences/config/aiFeatures.mjs b/browser/components/preferences/config/aiFeatures.mjs
-index f00c1e20a8ca06108fc41c97badd234167430aee..f7d553cc10492f9447c7b0f801f36b2d66b95d43 100644
+index 783e2c7aa58c759dc11bab1bd8fa0fc29b9fc244..b3cbc39562f9c56ef91bfc40f28c561ba8a6c046 100644
 --- a/browser/components/preferences/config/aiFeatures.mjs
 +++ b/browser/components/preferences/config/aiFeatures.mjs
-@@ -634,52 +634,6 @@ SettingGroupManager.registerGroups({
+@@ -1483,62 +1483,16 @@ SettingGroupManager.registerGroups({
+                     controlAttrs: {
+                       inputlayout: "inline-end",
+                     },
+                     supportPage: "speech-recognition-firefox",
+                     options: [...AI_CONTROL_OPTIONS],
                    },
                  ],
                },
@@ -55,3 +60,8 @@ index f00c1e20a8ca06108fc41c97badd234167430aee..f7d553cc10492f9447c7b0f801f36b2d
              ],
            },
          ],
+       },
+       {
+         id: "smartWindowFieldset",
+         l10nId: "ai-window-features-group",
+         control: "moz-fieldset",
