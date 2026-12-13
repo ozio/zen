@@ -647,6 +647,10 @@ add_task(async function test_split_pane_tints_like_safari() {
   );
   BrowserTestUtils.removeTab(demo);
   BrowserTestUtils.removeTab(other);
+  await TestUtils.waitForCondition(
+    () => !demo.isConnected && !other.isConnected,
+    "Both tint fixture tabs have closed"
+  );
 });
 
 add_task(async function test_portrait_capture_panel() {
@@ -654,8 +658,12 @@ add_task(async function test_portrait_capture_panel() {
     const toolbar = toolbarFor(browser);
     const panel = document.getElementById("zen-browser-toolbar-capture");
     const button = toolbar.querySelector(".zen-browser-toolbar-portrait");
+    await TestUtils.waitForCondition(
+      () => gBrowser.selectedBrowser === browser && browser.hasLayers,
+      "The page is ready to capture"
+    );
     const shown = BrowserTestUtils.waitForPopupEvent(panel, "shown");
-    EventUtils.synthesizeMouseAtCenter(button, {});
+    await clickStablePaneButton(browser, ".zen-browser-toolbar-portrait");
     await shown;
     is(panel.anchorNode, button, "The panel opens from the portrait button");
 

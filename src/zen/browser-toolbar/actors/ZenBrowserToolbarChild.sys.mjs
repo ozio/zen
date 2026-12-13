@@ -134,7 +134,9 @@ export class ZenBrowserToolbarChild extends JSWindowActorChild {
   #idle = 0;
   #timer = 0;
   #sampledAt = -Infinity;
-  #lastColor = null;
+  // undefined means this document has not published a sample. null is a
+  // published result that clears any tint left by a previous document.
+  #lastColor;
 
   receiveMessage({ name }) {
     if (name === "ZenBrowserToolbar:Observe") {
@@ -146,6 +148,11 @@ export class ZenBrowserToolbarChild extends JSWindowActorChild {
 
   handleEvent(event) {
     if (this.#observing) {
+      if (event.type === "pageshow") {
+        // A document restored from BFCache may have last published its color
+        // before another document changed this toolbar.
+        this.#lastColor = undefined;
+      }
       this.#scheduleSample();
     } else if (event.type === "DOMContentLoaded") {
       this.sendAsyncMessage("ZenBrowserToolbar:Loaded");
@@ -182,7 +189,7 @@ export class ZenBrowserToolbarChild extends JSWindowActorChild {
     }
     window.removeEventListener("scroll", this, SCROLL_OPTIONS);
     this.#cancelSample();
-    this.#lastColor = null;
+    this.#lastColor = undefined;
   }
 
   #scheduleSample() {
