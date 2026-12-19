@@ -377,7 +377,10 @@ class nsZenWorkspaces {
    */
   getEssentialsSection(container = 0) {
     if (container && typeof container === "object") {
-      container = container.getAttribute("usercontextid");
+      const target = gBrowser.isTabGroup(container)
+        ? container.tabs?.[0]
+        : container;
+      container = target?.getAttribute("usercontextid");
     }
     container = parseInt(container, 10) || 0;
     if (!this.containerSpecificEssentials) {
@@ -1930,11 +1933,10 @@ class nsZenWorkspaces {
     return this.moveTabsToWorkspace([tab], workspaceID);
   }
 
-  moveTabsToWorkspace(tabs, workspaceID) {
-    const newTabPlacement = Services.prefs.getBoolPref(
-      "zen.view.show-newtab-button-top",
-      false
-    );
+  moveTabsToWorkspace(tabs, workspaceID, { append = false } = {}) {
+    const newTabPlacement =
+      !append &&
+      Services.prefs.getBoolPref("zen.view.show-newtab-button-top", false);
     tabs = newTabPlacement ? tabs.reverse() : tabs;
     for (let tab of tabs) {
       const workspaceContainer = this.workspaceElement(workspaceID);
@@ -3014,53 +3016,33 @@ class nsZenWorkspaces {
       ctxCommand.removeAttribute("disabled");
     }
 
-    let menuPopupID = "moveTabOptionsMenu";
-    let menuPopup = document.getElementById(menuPopupID);
-    let menubar = document.getElementById("zen-spaces-menubar");
-    if (!menuPopup || !menubar) {
+    const popup = document
+      .getElementById("zen-spaces-menubar")
+      ?.querySelector("menupopup");
+    if (!popup) {
       return;
     }
-    let itemsToFill = [menubar.querySelector("menupopup"), menuPopup];
-    for (const popup of itemsToFill) {
-      let isMoveTabPopup = popup.id === menuPopupID;
-      for (const item of popup.querySelectorAll(
-        ".zen-workspace-context-menu-item"
-      )) {
-        item.remove();
-      }
-      if (!hasMultipleWorkspaces) {
-        continue;
-      }
-      const separator = document.createXULElement("menuseparator");
-      separator.classList.add("zen-workspace-context-menu-item");
-      if (isMoveTabPopup) {
-        popup.prepend(separator);
-      } else {
-        popup.appendChild(separator);
-      }
-      let i = 0;
-      for (let workspace of isMoveTabPopup
-        ? workspaces.reverse()
-        : workspaces) {
-        const menuItem = this.generateMenuItemForWorkspace(
-          workspace,
-          /* disableCurrent = */ isMoveTabPopup
-        );
-        if (isMoveTabPopup) {
-          popup.prepend(menuItem);
-          menuItem.setAttribute("command", "cmd_zenChangeWorkspaceTab");
-        } else {
-          if (i < 10) {
-            menuItem.setAttribute("key", `zen-workspace-switch-${i + 1}`);
-          }
-          menuItem.addEventListener("command", () => {
-            this.changeWorkspace(workspace);
-          });
-          popup.appendChild(menuItem);
-        }
-        i++;
-      }
+    for (const item of popup.querySelectorAll(
+      ".zen-workspace-context-menu-item"
+    )) {
+      item.remove();
     }
+    if (!hasMultipleWorkspaces) {
+      return;
+    }
+    const separator = document.createXULElement("menuseparator");
+    separator.classList.add("zen-workspace-context-menu-item");
+    popup.appendChild(separator);
+    workspaces.forEach((workspace, i) => {
+      const menuItem = this.generateMenuItemForWorkspace(workspace);
+      if (i < 10) {
+        menuItem.setAttribute("key", `zen-workspace-switch-${i + 1}`);
+      }
+      menuItem.addEventListener("command", () => {
+        this.changeWorkspace(workspace);
+      });
+      popup.appendChild(menuItem);
+    });
   }
 
   #createWorkspaceData(name, icon, containerTabId = 0) {
@@ -3296,7 +3278,7 @@ class nsZenWorkspaces {
           workspaceObject.containerTabId
         );
         const essentialNumChildren = [...essentialContainer.children].filter(
-          child => !child.hasAttribute("zen-drag-placeholder")
+          child => child !== essentialContainer.essentialsPromo
         ).length;
         let essentialHackType = 0;
         if (essentialNumChildren === 6 || essentialNumChildren === 9) {
@@ -3541,18 +3523,24 @@ class nsZenWorkspaces {
     }
   }
 
-  async changeTabWorkspace(workspaceID) {
+  async changeTabWorkspace(workspaceID, targets) {
     const selectedTab = gBrowser.selectedTab;
-    const tabs = TabContextMenu.contextTab.multiselected
-      ? gBrowser.selectedTabs
-      : [TabContextMenu.contextTab];
-    const shouldSwitchWorkspace = tabs.includes(selectedTab);
+    const tabs =
+      targets ??
+      (TabContextMenu.contextTab.multiselected
+        ? gBrowser.selectedTabs
+        : [TabContextMenu.contextTab]);
+    const active = gZenGlanceManager.getTabOrGlanceParent(selectedTab);
+    const shouldSwitchWorkspace =
+      tabs.includes(selectedTab) ||
+      tabs.includes(active) ||
+      (active.group?.hasAttribute("split-view-group") &&
+        tabs.some(tab => tab.group === active.group));
     document.getElementById("tabContextMenu").hidePopup();
-    this.moveTabsToWorkspace(tabs, workspaceID);
+    this.moveTabsToWorkspace([...tabs], workspaceID);
     if (shouldSwitchWorkspace) {
       // Follow the active tab, including when it is part of a multiselection.
-      this.lastSelectedWorkspaceTabs[workspaceID] =
-        gZenGlanceManager.getTabOrGlanceParent(selectedTab);
+      this.lastSelectedWorkspaceTabs[workspaceID] = active;
       const workspaces = this.getWorkspaces();
       await this.changeWorkspace(
         workspaces.find(workspace => workspace.uuid === workspaceID)
@@ -3734,6 +3722,9 @@ class nsZenWorkspaces {
       let children = this.tabboxChildren;
       return children.filter(node => gBrowser.isTabGroup(node));
     }
+    const essentialsContainers = document.querySelectorAll(
+      "#zen-essentials .zen-essentials-container"
+    );
     const pinnedContainers = [];
     const normalContainers = [];
     for (const workspace of this._workspaceCache) {
@@ -3743,7 +3734,11 @@ class nsZenWorkspaces {
         normalContainers.push(container.tabsContainer);
       }
     }
-    const containers = [...pinnedContainers, ...normalContainers];
+    const containers = [
+      ...essentialsContainers,
+      ...pinnedContainers,
+      ...normalContainers,
+    ];
     const tabGroups = [];
     for (const container of containers) {
       for (const tabGroup of container.querySelectorAll("tab-group")) {
@@ -3936,7 +3931,10 @@ class nsZenWorkspaces {
       // Essential tabs should always be inserted at the end of the essentials section
       const essentialsSection = this.getEssentialsSection(tab);
       if (essentialsSection) {
-        essentialsSection.appendChild(tab);
+        const target = tab.group?.hasAttribute("split-view-group")
+          ? tab.group
+          : tab;
+        essentialsSection.appendChild(target);
       }
     } else if (tab.pinned) {
       // Pinned tabs should always be inserted at the end of the pinned tabs container

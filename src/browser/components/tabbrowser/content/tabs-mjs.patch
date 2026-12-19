@@ -1,5 +1,5 @@
 diff --git a/browser/components/tabbrowser/content/tabs.mjs b/browser/components/tabbrowser/content/tabs.mjs
-index 8eb1b924c40b5d6e23bbaee8ff3551e66eb3a18b..3cd358af5cd30a14393f1f82d8e06a0bc870aa53 100644
+index 8eb1b924c40b5d6e23bbaee8ff3551e66eb3a18b..3a211d34165881b26803ccf2b12d9c2c9a02b687 100644
 --- a/browser/components/tabbrowser/content/tabs.mjs
 +++ b/browser/components/tabbrowser/content/tabs.mjs
 @@ -225,8 +225,12 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
@@ -70,7 +70,7 @@ index 8eb1b924c40b5d6e23bbaee8ff3551e66eb3a18b..3cd358af5cd30a14393f1f82d8e06a0b
      return this.hasAttribute("overflow");
    }
 
-@@ -977,29 +984,55 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
+@@ -977,29 +984,57 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
      if (pinnedChildren?.at(-1)?.id == "pinned-tabs-container-periphery") {
        pinnedChildren.pop();
      }
@@ -110,7 +110,9 @@ index 8eb1b924c40b5d6e23bbaee8ff3551e66eb3a18b..3cd358af5cd30a14393f1f82d8e06a0b
 +    let i = 0;
 +    for (const tab of [...allTabs]) {
 +      // add glance tabs (tabs inside tabs) to the list
-+      const glanceTab = tab.glanceTab;
++      // only tabs with a glance attached have one, so ordinary tabs skip the
++      // subtree lookup the getter does
++      const glanceTab = tab.hasAttribute("glance-id") ? tab.glanceTab : null;
 +      if (glanceTab) {
 +        // insert right after the parent tab. note: it must be inserted before
 +        // the last pinned tab so it can be inserted in the correct order
@@ -137,7 +139,7 @@ index 8eb1b924c40b5d6e23bbaee8ff3551e66eb3a18b..3cd358af5cd30a14393f1f82d8e06a0b
    }
 
    get allSplitViews() {
-@@ -1088,28 +1121,35 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
+@@ -1088,28 +1123,35 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
        return this.#focusableItems;
      }
 
@@ -184,7 +186,7 @@ index 8eb1b924c40b5d6e23bbaee8ff3551e66eb3a18b..3cd358af5cd30a14393f1f82d8e06a0b
 
      this.#focusableItems = focusableItems;
 
-@@ -1124,6 +1164,7 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
+@@ -1124,6 +1166,7 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
     * @returns {DragAndDropElement[]}
     */
    get dragAndDropElements() {
@@ -192,7 +194,7 @@ index 8eb1b924c40b5d6e23bbaee8ff3551e66eb3a18b..3cd358af5cd30a14393f1f82d8e06a0b
      if (this.#dragAndDropElements) {
        return this.#dragAndDropElements;
      }
-@@ -1197,6 +1238,7 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
+@@ -1197,6 +1240,7 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
    _invalidateCachedTabs() {
      this.#allTabs = null;
      this._invalidateCachedVisibleTabs();
@@ -200,7 +202,7 @@ index 8eb1b924c40b5d6e23bbaee8ff3551e66eb3a18b..3cd358af5cd30a14393f1f82d8e06a0b
    }
 
    _invalidateCachedVisibleTabs() {
-@@ -1216,7 +1258,8 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
+@@ -1216,7 +1260,8 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
 
    isContainerVerticalPinnedGrid(tab) {
      return (
@@ -210,7 +212,7 @@ index 8eb1b924c40b5d6e23bbaee8ff3551e66eb3a18b..3cd358af5cd30a14393f1f82d8e06a0b
        this.verticalMode &&
        this.hasAttribute("expanded") &&
        !this.expandOnHover
-@@ -1349,7 +1392,7 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
+@@ -1349,7 +1394,7 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
 
      if (node == null) {
        // We have a container for non-tab elements at the end of the scrollbox.
@@ -219,7 +221,7 @@ index 8eb1b924c40b5d6e23bbaee8ff3551e66eb3a18b..3cd358af5cd30a14393f1f82d8e06a0b
      }
 
      /** @type {Element} */ (node).before(tab);
-@@ -1371,6 +1414,9 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
+@@ -1371,6 +1416,9 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
    // potentially interrupt keyboard tab switching when sharing the
    // window or screen.
    _selectNewTab(aNewTab, aFallbackDir, aWrap) {
@@ -229,7 +231,7 @@ index 8eb1b924c40b5d6e23bbaee8ff3551e66eb3a18b..3cd358af5cd30a14393f1f82d8e06a0b
      if (!gSharedTabWarning.willShowSharedTabWarning(aNewTab)) {
        super._selectNewTab(aNewTab, aFallbackDir, aWrap);
      }
-@@ -1394,7 +1440,7 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
+@@ -1394,7 +1442,7 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
          // There are separate "new tab" buttons for horizontal tabs toolbar, vertical tabs and
          // for when the tab strip is overflowed (which is shared by vertical and horizontal tabs);
          // Attach the long click popup to all of them.
@@ -238,7 +240,7 @@ index 8eb1b924c40b5d6e23bbaee8ff3551e66eb3a18b..3cd358af5cd30a14393f1f82d8e06a0b
          const newTab2 = this.newTabButton;
          const newTabVertical = document.getElementById(
            "vertical-tabs-newtab-button"
-@@ -1509,7 +1555,10 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
+@@ -1509,7 +1557,10 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
        return;
      }
      let selectedTab = /** @type {MozTabbrowserTab} */ (this.selectedItem);
@@ -249,7 +251,7 @@ index 8eb1b924c40b5d6e23bbaee8ff3551e66eb3a18b..3cd358af5cd30a14393f1f82d8e06a0b
    }
 
    /**
-@@ -1646,7 +1695,7 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
+@@ -1646,7 +1697,7 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
    }
 
    _notifyBackgroundTab(aTab) {

@@ -112,3 +112,30 @@ test("an active Glance tab follows its parent into the destination", async () =>
   assert.deepEqual(state.switched, ["destination"]);
   assert.equal(state.manager.lastSelectedWorkspaceTabs.destination, parent);
 });
+
+test("Move Tab respects explicit background targets even when the context tab is active", async () => {
+  const state = setup({ activeMoved: true });
+  await state.manager.changeTabWorkspace("destination", [state.background]);
+  assert.deepEqual(state.moved, [state.background]);
+  assert.deepEqual(state.switched, []);
+  assert.equal(state.manager.lastSelectedWorkspaceTabs.destination, state.existing);
+});
+
+test("Move Tab follows an explicit active target without mutating the menu selection", async () => {
+  const state = setup({ reverse: true });
+  const targets = Object.freeze([state.active, state.background]);
+  await state.manager.changeTabWorkspace("destination", targets);
+  assert.deepEqual(state.moved, [state.background, state.active]);
+  assert.deepEqual(state.switched, ["destination"]);
+  assert.equal(state.browser.selectedTab, state.active);
+});
+
+test("moving another pane of the active split follows the active pane", async () => {
+  const state = setup();
+  state.background.group = state.active.group = {
+    hasAttribute: key => key === "split-view-group",
+  };
+  await state.manager.changeTabWorkspace("destination", [state.background]);
+  assert.deepEqual(state.switched, ["destination"]);
+  assert.equal(state.browser.selectedTab, state.active);
+});

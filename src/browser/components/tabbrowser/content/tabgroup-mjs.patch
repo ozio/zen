@@ -1,7 +1,8 @@
 diff --git a/browser/components/tabbrowser/content/tabgroup.mjs b/browser/components/tabbrowser/content/tabgroup.mjs
+index ed39d6fad829b09ca4522bbfba3519ddf377e491..84109fcf626a5fda8e80cd4c623fa55c956d135c 100644
 --- a/browser/components/tabbrowser/content/tabgroup.mjs
 +++ b/browser/components/tabbrowser/content/tabgroup.mjs
-@@ -86,11 +86,11 @@
+@@ -93,11 +93,11 @@ function maybeShowSaveHint(win) {
  export class MozTabbrowserTabGroup extends MozXULElement {
    static markup = `
      <vbox class="tab-group-label-container" pack="center">
@@ -16,7 +17,7 @@ diff --git a/browser/components/tabbrowser/content/tabgroup.mjs b/browser/compon
      <vbox class="tab-group-overflow-count-container" pack="center">
        <label class="tab-group-overflow-count" role="button" />
      </vbox>
-@@ -145,21 +145,37 @@
+@@ -152,21 +152,37 @@ export class MozTabbrowserTabGroup extends MozXULElement {
    }
 
    connectedCallback() {
@@ -58,7 +59,7 @@ diff --git a/browser/components/tabbrowser/content/tabgroup.mjs b/browser/compon
 
      this._initialized = true;
      this.saveOnWindowClose = true;
-@@ -190,11 +206,14 @@
+@@ -197,11 +213,14 @@ export class MozTabbrowserTabGroup extends MozXULElement {
 
      this.#labelContainerElement.addEventListener("mouseover", this);
      this.#labelContainerElement.addEventListener("mouseout", this);
@@ -78,7 +79,7 @@ diff --git a/browser/components/tabbrowser/content/tabgroup.mjs b/browser/compon
 
      this.#updateLabelAriaAttributes();
 
-@@ -205,16 +224,20 @@
+@@ -212,17 +231,21 @@ export class MozTabbrowserTabGroup extends MozXULElement {
        ".tab-group-overflow-count"
      );
 
@@ -94,12 +95,13 @@ diff --git a/browser/components/tabbrowser/content/tabgroup.mjs b/browser/compon
      // claim that a tab group was created by adoption the first time it
      // mounts after getting created by `Tabbrowser.adoptTabGroup`.
      this.#wasCreatedByAdoption = false;
-+  }
-+    this.#observeTabChanges();
    }
++    this.#observeTabChanges();
++  }
 
    resetDefaultGroupName = () => {
-@@ -250,13 +273,21 @@
+     this.#defaultGroupName = "";
+@@ -257,13 +280,21 @@ export class MozTabbrowserTabGroup extends MozXULElement {
      if (!this.#tabChangeObserver) {
        this.#tabChangeObserver = new window.MutationObserver(mutations => {
          if (!this.tabs.length) {
@@ -122,7 +124,7 @@ diff --git a/browser/components/tabbrowser/content/tabgroup.mjs b/browser/compon
            Services.obs.notifyObservers(
              /** @type {nsISupports} */ (this),
              "browser-tabgroup-removed-from-dom"
-@@ -301,7 +332,10 @@
+@@ -308,7 +339,10 @@ export class MozTabbrowserTabGroup extends MozXULElement {
          }
        });
      }
@@ -134,7 +136,7 @@ diff --git a/browser/components/tabbrowser/content/tabgroup.mjs b/browser/compon
    }
 
    get color() {
-@@ -407,6 +441,9 @@
+@@ -414,6 +448,9 @@ export class MozTabbrowserTabGroup extends MozXULElement {
    }
 
    set collapsed(val) {
@@ -144,18 +146,18 @@ diff --git a/browser/components/tabbrowser/content/tabgroup.mjs b/browser/compon
      if (!!val == this.collapsed) {
        return;
      }
-@@ -426,6 +463,10 @@
-     gBrowser.tabContainer.previewPanel?.deactivate(this, { force: true });
+@@ -434,6 +471,10 @@ export class MozTabbrowserTabGroup extends MozXULElement {
      const eventName = val ? "TabGroupCollapse" : "TabGroupExpand";
      this.dispatchEvent(new CustomEvent(eventName, { bubbles: true }));
-+
+
 +    if (this.isZenFolder) {
 +      return;
 +    }
-
++
      let pendingAnimationPromises = this.tabs.flatMap(tab =>
        tab
-@@ -492,7 +533,6 @@
+         .getAnimations()
+@@ -499,7 +540,6 @@ export class MozTabbrowserTabGroup extends MozXULElement {
          tabGroupName,
        })
        .then(result => {
@@ -163,7 +165,7 @@ diff --git a/browser/components/tabbrowser/content/tabgroup.mjs b/browser/compon
        });
    }
 
-@@ -567,9 +607,6 @@
+@@ -574,9 +614,6 @@ export class MozTabbrowserTabGroup extends MozXULElement {
     *
     * @returns {false}
     */
@@ -173,7 +175,7 @@ diff --git a/browser/components/tabbrowser/content/tabgroup.mjs b/browser/compon
 
    /**
     * @returns {null}
-@@ -578,10 +615,10 @@
+@@ -585,10 +622,10 @@ export class MozTabbrowserTabGroup extends MozXULElement {
      return null;
    }
 
@@ -187,7 +189,7 @@ diff --git a/browser/components/tabbrowser/content/tabgroup.mjs b/browser/compon
      return null;
    }
 
-@@ -589,21 +626,68 @@
+@@ -596,21 +633,80 @@ export class MozTabbrowserTabGroup extends MozXULElement {
     * @returns {MozTabbrowserTab[]}
     */
    get tabs() {
@@ -244,7 +246,7 @@ diff --git a/browser/components/tabbrowser/content/tabgroup.mjs b/browser/compon
 +        return false;
 +      }
 +    }
-+    if (this.pinned && gZenWorkspaces.activeWorkspaceElement?.hasCollapsedPinnedTabs) {
++    if (this.pinned && !this.hasAttribute("zen-essential") && gZenWorkspaces.activeWorkspaceElement?.hasCollapsedPinnedTabs) {
 +      return false;
 +    }
 +    return true;
@@ -252,6 +254,18 @@ diff --git a/browser/components/tabbrowser/content/tabgroup.mjs b/browser/compon
 +
 +  get level() {
 +    return this.group?.level + 1 || 0;
++  }
++
++  get essential() {
++    return this.hasAttribute("zen-essential");
++  }
++
++  set essential(val) {
++    if (val) {
++      this.setAttribute("zen-essential", "true");
++    } else {
++      this.removeAttribute("zen-essential");
++    }
    }
 
    /**
@@ -263,7 +277,7 @@ diff --git a/browser/components/tabbrowser/content/tabgroup.mjs b/browser/compon
        node => Tabbrowser.isTab(node) || Tabbrowser.isSplitViewWrapper(node)
      );
    }
-@@ -727,9 +811,6 @@
+@@ -734,9 +830,6 @@ export class MozTabbrowserTabGroup extends MozXULElement {
          });
        } else {
          if (tabOrSplitView.pinned) {
@@ -273,7 +287,7 @@ diff --git a/browser/components/tabbrowser/content/tabgroup.mjs b/browser/compon
          }
          let tabToMove =
            this.documentGlobal === tabOrSplitView.documentGlobal
-@@ -800,7 +881,7 @@
+@@ -807,7 +900,7 @@ export class MozTabbrowserTabGroup extends MozXULElement {
     */
    on_click(event) {
      let isToggleElement =
@@ -282,7 +296,7 @@ diff --git a/browser/components/tabbrowser/content/tabgroup.mjs b/browser/compon
        event.target === this.#overflowCountLabel;
      if (isToggleElement && event.button === 0) {
        event.preventDefault();
-@@ -889,4 +970,5 @@
+@@ -896,4 +989,5 @@ export class MozTabbrowserTabGroup extends MozXULElement {
    }
  }
 

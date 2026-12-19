@@ -273,3 +273,27 @@ test("Firefox160 document API builds the Tab hint and click enters the selected 
   assert.equal(input.searchMode, null);
   assert.equal(input.value, "mer");
 });
+
+test("explicit engine shortcuts beat catalog collisions and exact sites beat prefixes", () => {
+  const site = { name: "Maps", zenSiteSearch: "maps" };
+  assert.equal(match("maps", engines, site), engines[0]);
+  assert.equal(match("google", engines, site), engines[1]);
+  assert.equal(match("goo", engines, site), site);
+  assert.equal(match("https://maps.example/", engines, site), site);
+});
+
+test("the same Tab handler enters catalog mode and starts an empty query", () => {
+  context.UrlbarShared = { RESULT_SOURCE: { ZEN_SITE_SEARCH: 11 } };
+  const input = harness("yt");
+  input._zenMatchSite = text =>
+    text === "yt" ? { name: "YouTube", zenSiteSearch: "youtube" } : null;
+  let query;
+  input.startQuery = options => { query = options; };
+  const event = key(input, "Tab");
+  assert.equal(input.searchMode.zenSiteSearch, "youtube");
+  assert.equal(input.searchMode.source, 11);
+  assert.equal(input.value, "");
+  assert.equal(query.allowAutofill, false);
+  assert.equal(query.event, event);
+  assert.equal(event.stopped, true);
+});

@@ -1,19 +1,19 @@
 diff --git a/browser/components/urlbar/content/UrlbarInput.mjs b/browser/components/urlbar/content/UrlbarInput.mjs
-index 6f0fe16983c8b65295224c32bd2d71a31a88f0a0..ecac159dc44ada8eb987509ab4db4ee8ecc24d8f 100644
+index 6f0fe16983c8b65295224c32bd2d71a31a88f0a0..4b9e94d8ff8bcf1bae41c315e67e8ac3ca1e6c1b 100644
 --- a/browser/components/urlbar/content/UrlbarInput.mjs
 +++ b/browser/components/urlbar/content/UrlbarInput.mjs
-@@ -3,10 +3,261 @@
+@@ -3,10 +3,270 @@
   * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
- 
+
  import { UrlbarInputBase } from "chrome://browser/content/urlbar/UrlbarInputBase.mjs";
 +import { UrlbarShared } from "chrome://browser/content/urlbar/UrlbarShared.mjs";
- 
+
 -/**
 - * The address bar input, backing the `moz-urlbar` custom element.
 - */
 -export class UrlbarInput extends UrlbarInputBase {}
 +/** Match explicit engine names/aliases first, then prefixes in settings order. */
-+export function matchZenSiteSearch(text, engines) {
++export function matchZenSiteSearch(text, engines, site = null) {
 +  const normalize = value => value.trim().normalize("NFKC").toLowerCase();
 +  const needle = normalize(text);
 +  if (
@@ -21,13 +21,15 @@ index 6f0fe16983c8b65295224c32bd2d71a31a88f0a0..ecac159dc44ada8eb987509ab4db4ee8
 +    /^[a-z][a-z\d+.-]*:\/\//i.test(needle) ||
 +    /[/?#]/.test(needle)
 +  ) {
-+    return null;
++    return site;
 +  }
 +  const visible = engines.filter(engine => !engine.hideOneOffButton);
 +  const terms = engine =>
 +    [engine.name, ...(engine.aliases || [])].map(normalize);
 +  return (
 +    visible.find(engine => terms(engine).includes(needle)) ||
++    // A configured shortcut wins collisions. Exact sites outrank prefixes.
++    site ||
 +    visible.find(engine => normalize(engine.name).startsWith(needle)) ||
 +    visible.find(engine =>
 +      (engine.aliases || []).some(alias => normalize(alias).startsWith(needle))
@@ -67,16 +69,15 @@ index 6f0fe16983c8b65295224c32bd2d71a31a88f0a0..ecac159dc44ada8eb987509ab4db4ee8
 +  }
 +
 +  _zenSiteSearchCandidate() {
-+    if (
-+      this.searchMode ||
-+      this.isComposing ||
-+      !this.controller.engineStore.initialized
-+    ) {
++    if (this.searchMode || this.isComposing || this.view.isResultMenuOpen()) {
 +      return null;
 +    }
++    const typed = this._zenSiteSearchText();
++    const engines = this.controller.engineStore;
 +    return matchZenSiteSearch(
-+      this._zenSiteSearchText(),
-+      this.controller.engineStore.getEngines()
++      typed,
++      engines.initialized ? engines.getEngines() : [],
++      this._zenMatchSite?.(typed, this.value)
 +    );
 +  }
 +
@@ -93,10 +94,12 @@ index 6f0fe16983c8b65295224c32bd2d71a31a88f0a0..ecac159dc44ada8eb987509ab4db4ee8
 +      return node;
 +    };
 +    const hint = make("button", "zen-site-search-hint");
++    hint.id = "zen-site-search-hint";
 +    hint.type = "button";
 +    hint.hidden = true;
 +    hint.setAttribute("aria-keyshortcuts", "Tab");
 +    const hintLabel = make("span", "zen-site-search-name");
++    hintLabel.id = "zen-site-search-hint-label";
 +    const key = make("kbd", "zen-site-search-key");
 +    key.textContent = "Tab";
 +    hint.append(hintLabel, key);
@@ -106,7 +109,7 @@ index 6f0fe16983c8b65295224c32bd2d71a31a88f0a0..ecac159dc44ada8eb987509ab4db4ee8
 +      event.stopPropagation();
 +      const engine = this._zenSiteSearchCandidate();
 +      if (engine) {
-+        this._zenEnterSiteSearch(engine);
++        this._zenEnterSiteSearch(engine, event);
 +      }
 +    });
 +    this._inputContainer.append(hint);
@@ -166,18 +169,23 @@ index 6f0fe16983c8b65295224c32bd2d71a31a88f0a0..ecac159dc44ada8eb987509ab4db4ee8
 +    } else {
 +      this._zenSiteSearchLabel.textContent = "";
 +    }
-+    const candidate = this.focused && this._zenSiteSearchCandidate();
-+    this._zenSiteSearchHint.hidden = !candidate;
-+    this._zenSiteSearchHintLabel.textContent = candidate ? candidate.name : "";
-+    if (candidate) {
-+      this._zenSiteSearchHint.setAttribute(
-+        "aria-label",
-+        `${candidate.name}: Tab`
-+      );
-+    }
++    this._zenRefreshSiteHint?.();
 +  }
 +
-+  _zenEnterSiteSearch(engine) {
++  _zenEnterSiteSearch(engine, event) {
++    this._zenResetSearchAnimation?.();
++    if (engine.zenSiteSearch) {
++      this._zenSiteSearchTrigger = null;
++      this.searchMode = {
++        source: UrlbarShared.RESULT_SOURCE.ZEN_SITE_SEARCH,
++        zenSiteSearch: engine.zenSiteSearch,
++        isPreview: false,
++      };
++      this.value = "";
++      this.userTypedValue = "";
++      this.startQuery({ allowAutofill: false, event });
++      return;
++    }
 +    this._zenSiteSearchTrigger = {
 +      browser: this.browserWindow.gBrowser.selectedBrowser,
 +      name: engine.name,
@@ -217,7 +225,8 @@ index 6f0fe16983c8b65295224c32bd2d71a31a88f0a0..ecac159dc44ada8eb987509ab4db4ee8
 +      !event.shiftKey &&
 +      !this.view.isResultMenuOpen()
 +    ) {
-+      const engine = event.key === "Tab" && this._zenSiteSearchCandidate();
++      const engine =
++        event.key === "Tab" && this._zenSiteSearchCandidate();
 +      if (
 +        engine ||
 +        (this.searchMode?.engineName &&
@@ -227,7 +236,7 @@ index 6f0fe16983c8b65295224c32bd2d71a31a88f0a0..ecac159dc44ada8eb987509ab4db4ee8
 +        event.preventDefault();
 +        event.stopPropagation();
 +        if (engine) {
-+          this._zenEnterSiteSearch(engine);
++          this._zenEnterSiteSearch(engine, event);
 +        } else {
 +          this._zenExitSiteSearch();
 +        }
@@ -266,5 +275,5 @@ index 6f0fe16983c8b65295224c32bd2d71a31a88f0a0..ecac159dc44ada8eb987509ab4db4ee8
 +    }
 +  }
 +}
- 
+
  customElements.define("moz-urlbar", UrlbarInput);

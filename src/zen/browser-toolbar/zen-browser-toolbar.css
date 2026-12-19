@@ -18,6 +18,20 @@
   & > .screenshotsPagePanel {
     top: var(--zen-browser-toolbar-inset);
   }
+
+  :root[inDOMFullscreen="true"] & {
+    & .browserStack > :not(.zen-browser-toolbar) {
+      margin-top: 0;
+    }
+
+    & > .screenshotsPagePanel {
+      top: 0;
+    }
+
+    & .zen-browser-toolbar {
+      display: none;
+    }
+  }
 }
 
 .zen-browser-toolbar {
@@ -212,9 +226,10 @@
   display: none;
 }
 
-.tabbrowser-tab[zen-developer-mode][selected]:not([split-view]) .tab-background {
+.tabbrowser-tab[zen-developer-mode][visuallyselected]:not([split-view]) .tab-background {
   outline: calc(2 * var(--border-width)) dashed var(--zen-developer-tab-outline-color);
   outline-offset: calc(-2 * var(--border-width));
+  box-shadow: var(--zen-developer-tab-stripe-shadow);
 }
 
 #urlbar[open][zen-floating-urlbar="true"][zen-inline-urlbar] {
