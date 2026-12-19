@@ -37,7 +37,8 @@ add_task(async function test_hint_follows_the_value() {
   await typeInUrlbar("yt");
   ok(!hint().hidden, "A keyword shows the hint");
   is(
-    gURLBar.querySelectorAll("#zen-site-search-hint, .zen-site-search-hint").length,
+    gURLBar.querySelectorAll("#zen-site-search-hint, .zen-site-search-hint")
+      .length,
     1,
     "Click, Tab and Space share a single hint"
   );

@@ -155,7 +155,9 @@ add_task(async function test_Move_Tab_Menu_Tree() {
   });
   menu = await openMoveTabMenu(background);
   popup = spaceMenu(menu, work.name).menupopup;
-  Array.from(popup.children).find(item => item.label == "Remote").doCommand();
+  Array.from(popup.children)
+    .find(item => item.label == "Remote")
+    .doCommand();
   await TestUtils.waitForCondition(() => background.group === remote);
   closeMoveTabMenu();
   Assert.equal(gZenWorkspaces.activeWorkspace, home.uuid, "Stay in Home");
