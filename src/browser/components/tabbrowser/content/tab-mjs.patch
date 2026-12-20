@@ -165,7 +165,40 @@ diff --git a/browser/components/tabbrowser/content/tab.mjs b/browser/components/
        ) {
          eventMaySelectTab = false;
        } else if (!this.selected && this.multiselected) {
-@@ -674,6 +711,10 @@
+@@ -646,7 +683,22 @@
+       }
+     }
+
+-    if (gSharedTabWarning.willShowSharedTabWarning(this)) {
++    // A split in Essentials has one tile, even when its icons are separate.
++    // Keep the active pane, or enter the split through its first tab.
++    let selectionTarget = this;
++    if (
++      eventMaySelectTab &&
++      event.button == 0 &&
++      !this.disabled &&
++      this.hasAttribute("zen-essential") &&
++      this.group?.hasAttribute("split-view-group")
++    ) {
++      const active = gBrowser.selectedTab;
++      selectionTarget =
++        active?.group === this.group ? active : this.group.tabs[0];
++    }
++
++    if (gSharedTabWarning.willShowSharedTabWarning(selectionTarget)) {
+       eventMaySelectTab = false;
+     }
+
+@@ -655,7 +707,7 @@
+       // super.on_mousedown sets gBrowser.selectedTab via the property setter,
+       // which calls setSelectedTab(val) without a metricsContext. We detect
+       // the change after the fact so we can supply the TAB_STRIP source.
+-      super.on_mousedown(event);
++      super.on_mousedown.call(selectionTarget, event);
+       if (gBrowser.selectedTab !== prevTab) {
+         gBrowser.recordTabMetrics(
+           gBrowser.TabMetrics.METRIC_ACTION.ACTIVATE,
+@@ -674,6 +726,10 @@
 
      this.style.MozUserFocus = "";
    }
@@ -176,7 +209,7 @@ diff --git a/browser/components/tabbrowser/content/tab.mjs b/browser/components/
 
    on_click(event) {
      if (event.button != 0) {
-@@ -698,14 +739,31 @@
+@@ -698,14 +754,31 @@
            trigger: "alt_click",
          });
        }
@@ -212,7 +245,7 @@ diff --git a/browser/components/tabbrowser/content/tab.mjs b/browser/components/
        gBrowser.multiSelectedTabsCount > 0 &&
        !event.target.classList.contains("tab-close-button") &&
        !event.target.classList.contains("tab-icon-overlay") &&
-@@ -717,8 +775,9 @@
+@@ -717,8 +790,9 @@
      }
 
      if (
@@ -224,7 +257,7 @@ diff --git a/browser/components/tabbrowser/content/tab.mjs b/browser/components/
      ) {
        if (this.activeMediaBlocked) {
          if (this.multiselected) {
-@@ -736,7 +795,7 @@
+@@ -736,7 +810,7 @@
        return;
      }
 
@@ -233,7 +266,7 @@ diff --git a/browser/components/tabbrowser/content/tab.mjs b/browser/components/
        if (this.multiselected) {
          gBrowser.removeMultiSelectedTabs({
            metricsContext: lazy.TabMetrics.userTriggeredContext(
-@@ -756,6 +815,14 @@
+@@ -756,6 +830,14 @@
        // (see tabbrowser-tabs 'click' handler).
        gBrowser.tabContainer._blockDblClick = true;
      }
@@ -248,7 +281,7 @@ diff --git a/browser/components/tabbrowser/content/tab.mjs b/browser/components/
    }
 
    on_dblclick(event) {
-@@ -781,5 +848,7 @@
+@@ -781,5 +863,7 @@
            lazy.TabMetrics.METRIC_SOURCE.TAB_STRIP
          ),
        });
