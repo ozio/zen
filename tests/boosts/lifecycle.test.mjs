@@ -200,13 +200,30 @@ test("document selector lookup: live synchronous actor errors remain visible", a
   );
 });
 
-test("document selector lookup: the selector-only protocol preserves the live response", async () => {
+test("document selector lookup: the parent determines the domain and returns live selectors", async () => {
   const selectors = { zapSelectors: [".ad"], focusSelectors: ["article"] };
   const { child, queries } = childWith(() => Promise.resolve(selectors), {
     host: "example.com:443"
   });
   assert.equal(await child.getZapSelectors(), selectors);
-  assert.deepEqual(queries, [["ZenBoost:GetZapSelectors", "example.com"]]);
+  assert.deepEqual(queries, [["ZenBoost:GetZapSelectors", undefined]]);
+});
+
+test("a delayed script reply cannot touch a destroyed document", async () => {
+  const pending = deferred();
+  const { child, queries } = childWith(() => pending.promise);
+  const event = { type: "DOMContentLoaded", target: child.document };
+  Object.defineProperty(child, "contentWindow", {
+    get() {
+      throw new Error("Destroyed content window must not be accessed");
+    }
+  });
+  child.handleEvent(event);
+  child.didDestroy();
+  pending.resolve("void 0");
+  await pending.promise;
+  child.handleEvent(event);
+  assert.deepEqual(queries, [["ZenBoost:GetScript", undefined]]);
 });
 
 test("document selector lookup: hostless pages do not send a query", async () => {
@@ -318,7 +335,6 @@ test("a live focus toggle clears only matching focus selectors", async () => {
     {
       action: "clear",
       selector: "*",
-      domain: "example.com",
       mode: "focus",
       selectors: ["article"]
     }

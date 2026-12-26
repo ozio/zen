@@ -119,6 +119,9 @@ if (!Services.appinfo.inSafeMode) {
     },
     child: {
       esModuleURI: "resource:///actors/ZenBoostsChild.sys.mjs",
+      events: {
+        DOMContentLoaded: {},
+      },
     },
     safeForUntrustedWebProcess: true,
     remoteTypes: ["web", "file"],

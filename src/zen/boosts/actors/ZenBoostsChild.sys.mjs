@@ -90,6 +90,47 @@ export class ZenBoostsChild extends JSWindowActorChild {
     }
   }
 
+  handleEvent(event) {
+    if (
+      !this.#destroyed &&
+      event.type === "DOMContentLoaded" &&
+      event.target === this.document
+    ) {
+      this.#runBoostScript();
+    }
+  }
+
+  /**
+   * Runs the JavaScript of the site's active boost with the page's own
+   * privileges, once per document.
+   */
+  async #runBoostScript() {
+    let script;
+    try {
+      script = await this.sendQuery("ZenBoost:GetScript");
+    } catch {
+      return;
+    }
+    if (this.#destroyed || !script) {
+      return;
+    }
+    const win = this.contentWindow;
+    if (!win) {
+      return;
+    }
+    const sandbox = Cu.Sandbox(win, {
+      sandboxName: "Zen Boost",
+      sandboxPrototype: win,
+      sameZoneAs: win,
+      wantXrays: false,
+    });
+    try {
+      Cu.evalInSandbox(script, sandbox, "latest", "zen-boost.js", 1);
+    } catch (error) {
+      win.console.error("[Zen Boost]", error);
+    }
+  }
+
   /**
    * Adds necessary event listeners to the document
    * to prevent content interactions
@@ -202,11 +243,6 @@ export class ZenBoostsChild extends JSWindowActorChild {
     }
   }
 
-  get #hostWithoutPort() {
-    const host = this.browsingContext.topWindow?.location.host;
-    return host?.split(":")[0];
-  }
-
   /**
    * Acquires the zap and focus selectors of the boost for this website
    *
@@ -217,16 +253,12 @@ export class ZenBoostsChild extends JSWindowActorChild {
     if (this.#destroyed) {
       return null;
     }
-    const domain = this.#hostWithoutPort;
-    if (!domain) {
+    if (!this.browsingContext.topWindow?.location.host) {
       return null;
     }
 
     try {
-      const selectors = await this.sendQuery(
-        "ZenBoost:GetZapSelectors",
-        domain
-      );
+      const selectors = await this.sendQuery("ZenBoost:GetZapSelectors");
       return this.#destroyed ? null : selectors;
     } catch (error) {
       // Navigation can destroy the actor before the selector reply arrives.
@@ -357,11 +389,9 @@ export class ZenBoostsChild extends JSWindowActorChild {
    * @param {string} [mode] "zap" hides the selection, "focus" hides everything else
    */
   addZapSelector(selector, mode = "zap") {
-    const domain = this.#hostWithoutPort;
     this.sendQuery("ZenBoost:ZapSelector", {
       action: "add",
       selector,
-      domain,
       mode,
     });
   }
@@ -371,11 +401,9 @@ export class ZenBoostsChild extends JSWindowActorChild {
    * @param {string[]|null} [selectors] Only clear these entries of that mode
    */
   clearZapSelectors(mode, selectors = null) {
-    const domain = this.#hostWithoutPort;
     this.sendQuery("ZenBoost:ZapSelector", {
       action: "clear",
       selector: "*",
-      domain,
       mode,
       selectors,
     });
@@ -386,11 +414,9 @@ export class ZenBoostsChild extends JSWindowActorChild {
    * @param {string} [mode] The list it was added to, "zap" or "focus"
    */
   removeZapSelector(selector, mode = "zap") {
-    const domain = this.#hostWithoutPort;
     this.sendQuery("ZenBoost:ZapSelector", {
       action: "remove",
       selector,
-      domain,
       mode,
     });
   }
