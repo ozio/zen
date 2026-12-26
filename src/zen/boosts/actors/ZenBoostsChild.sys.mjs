@@ -72,12 +72,14 @@ export class ZenBoostsChild extends JSWindowActorChild {
 
   didDestroy() {
     this.#destroyed = true;
+    this.#stopOverlay();
+  }
+
+  #stopOverlay() {
     if (this.#currentState === ZenBoostsChild.STATES.ZAP) {
       this.disableZapMode();
     } else if (this.#currentState === ZenBoostsChild.STATES.PICKER) {
       this.disablePickerMode();
-    } else {
-      this.#removeEventListeners();
     }
   }
 
@@ -91,12 +93,14 @@ export class ZenBoostsChild extends JSWindowActorChild {
   }
 
   handleEvent(event) {
-    if (
-      !this.#destroyed &&
-      event.type === "DOMContentLoaded" &&
-      event.target === this.document
-    ) {
+    if (this.#destroyed || event.target !== this.document) {
+      return;
+    }
+    if (event.type === "DOMContentLoaded") {
       this.#runBoostScript();
+    } else if (event.type === "pagehide") {
+      // A cached page keeps its actor alive. Close its chrome before leaving.
+      this.#stopOverlay();
     }
   }
 
@@ -137,7 +141,6 @@ export class ZenBoostsChild extends JSWindowActorChild {
    */
   #addEventListeners() {
     this._handleZapEvent = this.handleZapEvent.bind(this);
-    this._disableZapMode = this.disableZapMode.bind(this);
 
     for (let event of ZenBoostsChild.OVERLAY_EVENTS) {
       this.document.addEventListener(event, this._handleZapEvent, true);

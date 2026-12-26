@@ -7,8 +7,6 @@ const { gZenSpaceRoutingManager } = ChromeUtils.importESModule(
   "resource:///modules/zen/spacerouting/ZenSpaceRoutingManager.sys.mjs"
 );
 
-const Library = customElements.get("zen-library");
-
 function clearRoutes() {
   for (const route of gZenSpaceRoutingManager.getAllRoutes()) {
     gZenSpaceRoutingManager.removeRoute(route.id);
@@ -18,7 +16,9 @@ function clearRoutes() {
 
 async function openRoutingSection() {
   await closeLibrary();
-  Library.toggle("space-routing");
+  document.getElementById("cmd_zenOpenSpaceRoutingSettings").doCommand();
+  const Library = customElements.get("zen-library");
+  Assert.ok(Library, "The routing command loads the Library on demand");
   const library = document.querySelector("zen-library");
   await TestUtils.waitForCondition(
     () =>
@@ -35,6 +35,7 @@ async function closeLibrary() {
   if (library.hidden && !library.hasAttribute("transitioning")) {
     return;
   }
+  const Library = customElements.get("zen-library");
   if (Library.isLibraryOpen) {
     Library.toggle();
   }
@@ -287,7 +288,10 @@ add_task(async function test_escape_closes_the_form_and_leaves_the_library() {
     !section.querySelector(".zen-library-search-top[open]"),
     "escape puts the form away"
   );
-  Assert.ok(Library.isLibraryOpen, "and leaves the library where it was");
+  Assert.ok(
+    customElements.get("zen-library").isLibraryOpen,
+    "and leaves the library where it was"
+  );
 
   await closeLibrary();
 });

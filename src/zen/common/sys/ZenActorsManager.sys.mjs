@@ -121,6 +121,7 @@ if (!Services.appinfo.inSafeMode) {
       esModuleURI: "resource:///actors/ZenBoostsChild.sys.mjs",
       events: {
         DOMContentLoaded: {},
+        pagehide: { mozSystemGroup: true },
       },
     },
     safeForUntrustedWebProcess: true,

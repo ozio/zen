@@ -370,6 +370,30 @@ for (const [message, mode] of [
   ["ZenBoost:ToggleZapMode", "zap"],
   ["ZenBoost:TogglePickerMode", "picker"]
 ]) {
+  test(`${mode} ends on pagehide even when the actor survives navigation`, async () => {
+    const { child, overlays, listeners, messages } = childWith(() =>
+      Promise.resolve(null)
+    );
+    await child.receiveMessage({ name: message });
+    child.handleEvent({ type: "pagehide", target: {} });
+    assert.ok(listeners.size > 0);
+    child.handleEvent({ type: "pagehide", target: child.document });
+    assert.equal(listeners.size, 0);
+    assert.deepEqual(overlays.at(-1), ["tearDown", mode]);
+    if (mode === "zap") {
+      assert.deepEqual(
+        messages
+          .filter(([name]) => name === "ZenBoost:ZapBarState")
+          .map(([, data]) => data.visible),
+        [true, false]
+      );
+    }
+    await child.receiveMessage({ name: message });
+    assert.ok(listeners.size > 0);
+    child.didDestroy();
+    assert.equal(listeners.size, 0);
+  });
+
   test(`${mode} teardown releases its overlay without messaging a destroyed actor`, async () => {
     const { child, queries, overlays, listeners } = childWith(() =>
       Promise.resolve(null)

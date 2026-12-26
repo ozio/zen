@@ -805,9 +805,10 @@ class nsZenSpaceRoutingManager {
    * @param {Window} parentWindow - The window to show them in
    */
   openSpaceRoutingSettings(parentWindow) {
-    // The library is a custom element of the window it belongs to, which is
-    // the only place a shared module can reach it from.
-    parentWindow.customElements.get("zen-library")?.toggle("space-routing");
+    // The window command loads the Library on first use in the target window.
+    parentWindow.document
+      .getElementById("cmd_zenOpenSpaceRoutingSettings")
+      .doCommand();
   }
 
   /**
