@@ -283,7 +283,13 @@ class nsZenViewSplitter extends nsZenDOMOperatedFeature {
 
       const node = this.getSplitNodeFromTab(tab);
       const toUpdate = this.removeNode(node);
-      this.applyGridLayout(toUpdate);
+      // The overlay belongs to the active view. A background split gets
+      // its new layout when it is activated again.
+      if (this._data[this.currentView] === group) {
+        this.applyGridLayout(toUpdate);
+      } else {
+        this.#updateSplitGroupOrientation(group);
+      }
       // Select next tab if the removed tab was selected
       if (gBrowser.selectedTab === tab) {
         gBrowser.selectedTab = group.tabs[0];

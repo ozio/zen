@@ -101,3 +101,34 @@ add_task(async function test_Rearranging_Two_Panes_Leaves_One_Splitter() {
     );
   });
 });
+
+add_task(async function test_Close_Pane_In_Background_Split() {
+  const original = gBrowser.selectedTab;
+  const splitters = () =>
+    gZenViewSplitter.overlay.querySelectorAll(".zen-split-view-splitter");
+  await basicSplitNTabs(
+    async tabs => {
+      const [first, second] = tabs;
+      await BrowserTestUtils.switchTab(gBrowser, original);
+      Assert.equal(
+        splitters().length,
+        0,
+        "Leaving the split clears its overlay"
+      );
+      await BrowserTestUtils.removeTab(first);
+      Assert.equal(
+        splitters().length,
+        0,
+        "Closing a background pane does not recreate its splitter"
+      );
+      await BrowserTestUtils.switchTab(gBrowser, second);
+      Assert.equal(
+        splitters().length,
+        1,
+        "The two remaining panes share one splitter on return"
+      );
+    },
+    "grid",
+    3
+  );
+});
